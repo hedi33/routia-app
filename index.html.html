@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Agents IA — ROUTIA</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:     #040608;
+      --s1:     #080C14;
+      --s2:     #0C1220;
+      --s3:     #111928;
+      --border: #1A2840;
+      --borderL:#243555;
+      --amber:  #FFAA00;
+      --cyan:   #00DFFF;
+      --green:  #00E87A;
+      --red:    #FF3355;
+      --yellow: #FFE000;
+      --purple: #AA55FF;
+      --text:   #E4EBF8;
+      --textD:  #8A9BBE;
+      --dim:    #3A4D6A;
+      --mono:   'Courier New', monospace;
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp   { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeIn   { from{opacity:0} to{opacity:1} }
+    @keyframes dot1     { 0%,100%{transform:translateY(0);opacity:.3} 30%{transform:translateY(-5px);opacity:1} }
+    @keyframes dot2     { 0%,100%{transform:translateY(0);opacity:.3} 50%{transform:translateY(-5px);opacity:1} }
+    @keyframes dot3     { 0%,100%{transform:translateY(0);opacity:.3} 70%{transform:translateY(-5px);opacity:1} }
+    @keyframes pulse    { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(.85)} }
+    @keyframes slideIn  { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+
+    /* ── VIEWS ── */
+    #viewList, #viewChat {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      transition: opacity .25s ease, transform .25s ease;
+    }
+    #viewChat { opacity: 0; pointer-events: none; transform: translateX(30px); }
+    #viewChat.active { opacity: 1; pointer-events: all; transform: translateX(0); }
+    #viewList.hidden { opacity: 0; pointer-events: none; transform: translateX(-30px); }
+
+    /* ── SCROLLABLE CONTENT ── */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── HEADER ── */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 16px 0;
+      flex-shrink: 0;
+    }
+    .logo { font-size: 20px; font-weight: 900; letter-spacing: -1px; }
+    .logo span { color: var(--amber); }
+    .top-sub { color: var(--dim); font-size: 10px; letter-spacing: 2px; margin-top: 2px; }
+    .badge-count {
+      background: var(--amber);
+      color: #000;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    /* ── AGENT GRID ── */
+    .agents-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 14px 14px 24px;
+    }
+    .agent-card {
+      background: var(--s2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px 14px;
+      cursor: pointer;
+      transition: all .22s;
+      position: relative;
+      overflow: hidden;
+      animation: fadeUp .4s ease both;
+    }
+    .agent-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--ac, var(--amber));
+    }
+    .agent-card:active { transform: scale(.97); }
+    .agent-card .glow-bg {
+      position: absolute;
+      top: -24px; right: -24px;
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      opacity: .12;
+      pointer-events: none;
+    }
+    .agent-icon-wrap {
+      width: 46px; height: 46px;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+    .agent-name  { font-size: 13px; font-weight: 700; margin-bottom: 4px; line-height: 1.2; }
+    .agent-desc  { font-size: 10px; color: var(--textD); line-height: 1.5; }
+    .agent-cta   {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 10px;
+      padding: 3px 9px;
+      border-radius: 20px;
+    }
+
+    /* ── CHAT HEADER ── */
+    .chat-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--s1);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .back-btn {
+      background: none;
+      border: none;
+      color: var(--textD);
+      font-size: 22px;
+      cursor: pointer;
+      padding: 2px 6px 2px 0;
+      line-height: 1;
+    }
+    .chat-agent-icon {
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .chat-agent-name { font-size: 14px; font-weight: 700; }
+    .chat-agent-status {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 10px; color: var(--textD); margin-top: 2px;
+    }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s ease infinite;
+    }
+
+    /* ── MESSAGES ── */
+    .messages-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 8px;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Chips */
+    .chips-wrap {
+      margin-bottom: 14px;
+      animation: fadeIn .4s ease;
+    }
+    .chips-label { font-size: 10px; color: var(--dim); letter-spacing: 1px; margin-bottom: 7px; }
+    .chips-list  { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid;
+      transition: all .18s;
+    }
+    .chip:active { transform: scale(.96); }
+
+    /* Bubbles */
+    .msg-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-bottom: 12px;
+      animation: fadeIn .25s ease;
+    }
+    .msg-row.user { justify-content: flex-end; }
+    .msg-avatar {
+      width: 30px; height: 30px;
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .bubble {
+      max-width: 80%;
+      padding: 11px 14px;
+      border-radius: 18px;
+      font-size: 13px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.ai   {
+      background: var(--s3);
+      border: 1px solid var(--border);
+      border-radius: 18px 18px 18px 4px;
+      color: var(--text);
+    }
+    .bubble.user {
+      border-radius: 18px 18px 4px 18px;
+      color: #000;
+      font-weight: 500;
+    }
+
+    /* Typing indicator */
+    .typing-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .typing-bubble {
+      background: var(--s3);
+      border: 1px solid var(--border);
+      border-radius: 18px 18px 18px 4px;
+      padding: 13px 16px;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .typing-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--textD);
+    }
+    .typing-dot:nth-child(1) { animation: dot1 1.2s ease infinite; }
+    .typing-dot:nth-child(2) { animation: dot2 1.2s ease infinite; }
+    .typing-dot:nth-child(3) { animation: dot3 1.2s ease infinite; }
+
+    /* ── INPUT BAR ── */
+    .input-bar {
+      padding: 10px 14px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      gap: 9px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+    .msg-input {
+      flex: 1;
+      background: var(--s2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 11px 16px;
+      color: var(--text);
+      font-size: 13px;
+      resize: none;
+      outline: none;
+      line-height: 1.4;
+      max-height: 120px;
+      transition: border-color .2s;
+    }
+    .msg-input:focus { border-color: var(--borderL); }
+    .msg-input::placeholder { color: var(--dim); }
+
+    .send-btn {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      border: none;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      transition: all .2s;
+    }
+    .send-btn:disabled { opacity: .35; cursor: not-allowed; }
+    .send-btn:not(:disabled):active { transform: scale(.93); }
+
+    /* ── MARKDOWN RENDER ── */
+    .bubble.ai b, .bubble.ai strong { font-weight: 700; color: var(--amber); }
+    .bubble.ai ul, .bubble.ai ol { padding-left: 18px; margin: 6px 0; }
+    .bubble.ai li { margin-bottom: 3px; }
+    .bubble.ai code {
+      background: var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .bubble.ai blockquote {
+      border-left: 3px solid var(--amber);
+      padding-left: 10px;
+      margin: 6px 0;
+      color: var(--textD);
+      font-style: italic;
+    }
+
+    /* ── API KEY NOTICE ── */
+    .api-notice {
+      background: #0A1020;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin: 0 14px 12px;
+      flex-shrink: 0;
+    }
+    .api-notice p { font-size: 11px; color: var(--textD); line-height: 1.7; }
+    .api-notice code {
+      background: var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--amber);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     VUE 1 — LISTE DES AGENTS
+══════════════════════════════════════════════ -->
+<div id="viewList">
+
+  <div class="top-bar">
+    <div>
+      <div class="logo">ROUT<span>IA</span></div>
+      <div class="top-sub">INTELLIGENCE ARTIFICIELLE</div>
+    </div>
+    <div class="badge-count">9 Agents IA</div>
+  </div>
+
+  <!-- Bandeau intro -->
+  <div style="margin:12px 14px 2px;background:linear-gradient(135deg,#FFAA0018,#00DFFF10);border:1px solid #FFAA0030;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-shrink:0;">
+    <span style="font-size:26px;">🧠</span>
+    <div>
+      <div style="font-size:13px;font-weight:700;color:var(--text);">Experts IA spécialisés par métier</div>
+      <div style="font-size:11px;color:var(--textD);margin-top:2px;">Chaque agent connaît votre spécialité sur le bout des doigts · IA Claude</div>
+    </div>
+  </div>
+
+  <div class="scroll-area">
+    <div class="agents-grid" id="agentsGrid"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     VUE 2 — CHAT IA
+══════════════════════════════════════════════ -->
+<div id="viewChat">
+
+  <!-- Chat header -->
+  <div class="chat-header">
+    <button class="back-btn" onclick="goBack()">←</button>
+    <div class="chat-agent-icon" id="chatIcon"></div>
+    <div style="flex:1;">
+      <div class="chat-agent-name" id="chatName"></div>
+      <div class="chat-agent-status">
+        <div class="status-dot"></div>
+        <span id="chatDesc"></span>
+      </div>
+    </div>
+    <button onclick="clearChat()" style="background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;" title="Effacer">🗑</button>
+  </div>
+
+  <!-- Notice API (hidden by default, shown if no key) -->
+  <div class="api-notice" id="apiNotice" style="display:none;">
+    <p>⚙️ <strong style="color:var(--amber)">Configuration requise</strong> — Pour activer l'IA, remplace <code>VOTRE_CLE_API</code> dans le code par ta clé Anthropic (<a href="https://console.anthropic.com" style="color:var(--cyan)">console.anthropic.com</a>). Pour une app en production, passe par un backend.</p>
+  </div>
+
+  <!-- Messages -->
+  <div class="messages-area" id="messagesArea">
+    <div class="chips-wrap" id="chipsWrap" style="display:none;">
+      <div class="chips-label">SUGGESTIONS RAPIDES</div>
+      <div class="chips-list" id="chipsList"></div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-bar">
+    <textarea class="msg-input" id="msgInput" rows="1"
+      placeholder="Posez votre question..."
+      oninput="onInput(this)"
+      onkeydown="onKey(event)"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>➤</button>
+  </div>
+
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   CONFIGURATION — REMPLACE ICI TA CLÉ API ANTHROPIC
+   Obtiens ta clé sur : https://console.anthropic.com
+   ⚠️  En production, utilise un backend pour ne jamais
+       exposer ta clé côté client.
+═══════════════════════════════════════════════════════ */
+const API_KEY = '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';
+
+/* ═══════════════════════════════════════════════════════
+   AGENTS DATA
+═══════════════════════════════════════════════════════ */
+const AGENTS = [
+  {
+    id: 'general',
+    name: 'Général',
+    emoji: '🤖',
+    color: '#00DFFF',
+    grad: 'linear-gradient(135deg,#003D55,#006A88)',
+    desc: 'Réglementation · Droits · Admin',
+    chips: ['Mes droits lors d\'un contrôle DREAL ?', 'Convention collective transport ?', 'Comment calculer mes heures sup ?'],
+    delay: 0,
+    sys: `Tu es un expert en transport routier professionnel français avec 20 ans d'expérience. Tu maîtrises parfaitement : le Règlement Social Européen (CE 561/2006), la Convention Collective Nationale des Transports Routiers (CCNTR), les droits et obligations des chauffeurs, la procédure lors d'un contrôle DREAL ou gendarmerie, les heures supplémentaires, les litiges prud'homaux, le code de la route poids lourds. Réponds en français, de façon directe et pratique. Utilise des emojis pour structurer. Cite les articles de loi quand pertinent. Tu t'adresses à un chauffeur professionnel sur le terrain — sois concret et actionnable.`,
+  },
+  {
+    id: 'bache',
+    name: 'Bâché',
+    emoji: '🏗️',
+    color: '#FF8800',
+    grad: 'linear-gradient(135deg,#552200,#994400)',
+    desc: 'Sangles · Bâches · EN 12195',
+    chips: ['Nombre de sangles pour 8 tonnes ?', 'Norme EN 12195 expliquée', 'Charge débordante : règles ?'],
+    delay: 50,
+    sys: `Tu es expert en transport sous bâche et arrimage de charges. Tu maîtrises : la norme EN 12195-1 (calcul des forces d'arrimage), EN 12195-2 (sangles textiles), le nombre minimum d'arrimages selon le poids (1 sangle par 1 500 daN de force à retenir), les types de sangles (à rochet, à levier, à cliquet), les règles sur les charges débordantes (max 3 m en arrière, 1 m sur les côtés, signalisation obligatoire si > 1 m), les amendes liées au mauvais arrimage. Si l'utilisateur donne le poids de sa charge, calcule le nombre de sangles minimum pour lui. Sois très concret avec des exemples chiffrés.`,
+  },
+  {
+    id: 'frigo',
+    name: 'Frigo ❄️',
+    emoji: '❄️',
+    color: '#00DFFF',
+    grad: 'linear-gradient(135deg,#002244,#004477)',
+    desc: 'ATP · Températures · HACCP',
+    chips: ['Temp légale viande fraîche ?', 'Certificat ATP : comment l\'obtenir ?', 'Panne frigo : que faire immédiatement ?'],
+    delay: 100,
+    sys: `Tu es expert en transport frigorifique. Tu maîtrises : les températures réglementaires par produit (viandes fraîches 0°C à +7°C, viandes hachées 0°C à +2°C, poissons 0°C à +2°C, surgelés -18°C max, produits laitiers 0°C à +8°C, œufs +5°C à +18°C), le certificat ATP (Accord Transport Périssables) et sa procédure d'obtention, les contrôles HACCP, la procédure urgente en cas de panne de groupe froid (documenter température, contacter client, trouver solution de repli), les documents obligatoires. En cas de panne signalée, donne une procédure d'urgence claire et immédiatement actionnable.`,
+  },
+  {
+    id: 'exceptional',
+    name: 'Exceptionnel',
+    emoji: '⚠️',
+    color: '#FFE000',
+    grad: 'linear-gradient(135deg,#333300,#666600)',
+    desc: 'Convois · Escortes · Autorisations',
+    chips: ['Comment obtenir une autorisation TE ?', 'Dimensions sans escorte ?', 'Signalisation convoi exceptionnel ?'],
+    delay: 150,
+    sys: `Tu es expert en transport exceptionnel (TE) en France. Tu maîtrises : les 4 catégories de TE et leurs seuils (1ère cat. >25m, >2.55m, >4m, >48t ; 2ème cat. jusqu'à 46m, 5m, 5m, 72t ; 3ème cat. jusqu'à 72m, 7m, 6m, 120t ; 4ème cat. au-delà), la procédure de demande d'autorisation préfectorale via Démarches Simplifiées (délais : 15j pour 1ère cat., 1 mois pour 2ème, 2 mois pour 3ème+), les règles d'escorte par catégorie (motards, pilotes, nombre requis), la signalisation obligatoire (panneaux CONVOI EXCEPTIONNEL, gyrophares orange, feux de gabarit), les restrictions de circulation (week-ends, jours fériés, été juillet-août). Guide les conducteurs étape par étape.`,
+  },
+  {
+    id: 'adr',
+    name: 'ADR ☢️',
+    emoji: '☢️',
+    color: '#FF3355',
+    grad: 'linear-gradient(135deg,#440011,#880022)',
+    desc: 'Matières dangereuses · Classes',
+    chips: ['Quelles classes ADR existent ?', 'Documents obligatoires ADR ?', 'Restrictions tunnels ADR ?'],
+    delay: 0,
+    sys: `Tu es expert en transport de matières dangereuses ADR. Tu maîtrises : les 9 classes de danger (1 Explosifs, 2 Gaz, 3 Liquides inflammables, 4 Solides inflammables, 5 Comburants/Peroxydes, 6 Toxiques/Infectieux, 7 Radioactifs, 8 Corrosifs, 9 Divers), les documents obligatoires (déclaration du chargeur, instructions écrites de sécurité en cabine, description TMD dans le document de transport), les plaques orange réfléchissantes et étiquettes de danger, les équipements obligatoires (extincteurs 2 kg + 6 kg, EPI : gants, lunettes, combinaison, masque, bottes, lampe de poche, cales de roue, signaux d'avertissement), les catégories de tunnel A à E et leurs restrictions, les quantités exemptées (1000 points LQ), la durée de validité du certificat ADR conducteur (5 ans). Sois très précis — une erreur ADR peut être grave.`,
+  },
+  {
+    id: 'animaux',
+    name: 'Animaux',
+    emoji: '🐄',
+    color: '#00E87A',
+    grad: 'linear-gradient(135deg,#002211,#005533)',
+    desc: 'CE 1/2005 · Bien-être · Sanitaire',
+    chips: ['Durée max transport bovins ?', 'Documents sanitaires requis ?', 'Espace minimum par tête ?'],
+    delay: 50,
+    sys: `Tu es expert en transport d'animaux vivants. Tu maîtrises le règlement CE 1/2005 sur la protection des animaux pendant le transport. Durées max : bovins adultes 29h (pause 1h eau après 14h), veaux <6 mois 19h, porcs 24h, ovins/caprins 29h, équidés 24h, volailles 12h. Densités : bovins 0.75-1.6 m²/tête, porcs 0.42-0.65 m², ovins 0.20-0.35 m². Documents obligatoires : certificat sanitaire, carnet de route (si >8h), autorisation du transporteur. Agréments requis : certificat de compétence du conducteur, agrément du véhicule (véhicule autorisé long transport si >8h). Donne des réponses très concrètes et pratiques.`,
+  },
+  {
+    id: 'citerne',
+    name: 'Citerne',
+    emoji: '🛢️',
+    color: '#FF6699',
+    grad: 'linear-gradient(135deg,#330022,#660044)',
+    desc: 'Alimentaire · Carburant · GNL',
+    chips: ['Certificat citerne alimentaire requis ?', 'Nettoyage citerne : procédure ?', 'Effet de vague : comment le gérer ?'],
+    delay: 100,
+    sys: `Tu es expert en transport en citerne. Tu maîtrises : les différents types (alimentaires, carburants, chimiques, GNL/GNC, gaz), les certificats requis (agrément SQAS pour alimentaires, certificat de décontamination, fiche produit MSDS), les procédures de nettoyage (rinçage, lavage vapeur, inspection, validation), l'effet de vague et comment l'anticiper (remplissage > 80% ou < 20%, conduite souple, freinage progressif), le transport de GNL (station avitaillement, procédure de soutirage, EPI cryogéniques), les règles ADR spécifiques aux citernes. Aide les conducteurs citernistes avec des conseils très pratiques.`,
+  },
+  {
+    id: 'plateau',
+    name: 'Plateau',
+    emoji: '🔩',
+    color: '#AA55FF',
+    grad: 'linear-gradient(135deg,#220055,#550088)',
+    desc: 'Charges lourdes · Cales · Forces',
+    chips: ['Force de retenue pour 20 tonnes ?', 'Cales obligatoires : quand ?', 'Transport hors gabarit sans TE ?'],
+    delay: 150,
+    sys: `Tu es expert en transport sur plateau. Tu maîtrises : le calcul des forces de retenue selon EN 12195-1 (vers l'avant = 0.8 × poids × 9.81 N, vers l'arrière = 0.5 × poids × 9.81 N, latéralement = 0.5 × poids × 9.81 N), les cales obligatoires (toute charge pouvant rouler ou glisser, minimum 2 cales fixées au plancher), le transport de machines et matériaux (points d'accrochage, centre de gravité, surplomb), les dérogations hors gabarit sans transport exceptionnel (tolérance 5% sur longueur totale, balisage obligatoire si débord > 1 m), les types de plateau (plat, surbaissé, extensible, porte-char). Si l'utilisateur donne le poids, calcule les forces nécessaires et le nombre de sangles. Donne des exemples chiffrés.`,
+  },
+  {
+    id: 'international',
+    name: 'International',
+    emoji: '🌍',
+    color: '#00DFFF',
+    grad: 'linear-gradient(135deg,#002255,#004488)',
+    desc: 'CMR · Cabotage · AETR',
+    chips: ['Règles de cabotage en Europe ?', 'CMR : quelles obligations ?', 'AETR vs RSE : différences ?'],
+    delay: 0,
+    sys: `Tu es expert en transport international routier. Tu maîtrises : la Convention CMR (contrat de transport international, responsabilité du transporteur 8.33 DTS/kg, délai réclamation 7 jours pour dommages apparents), les règles de cabotage européen (3 opérations max en 7 jours dans le même pays après chargement international, délai de carence 4 jours entre 2 périodes de cabotage depuis 2022), la Convention AETR pour les pays hors UE (durées similaires RSE mais différences sur les pauses et repos en Russie, Kazakhstan...), les documents douaniers (T1/T2, Carnet ATA, EUR1), le formulaire A1 pour le détachement de travailleurs, les taxes de transit (vignette Suisse, péage Autriche, Eurovignette), les restrictions pays par pays (Italie weekend, Espagne fêtes...). Aide les chauffeurs internationaux avec précision.`,
+  },
+];
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════ */
+let currentAgent = null;
+let messages     = [];   // {role, content}
+let isLoading    = false;
+
+/* ═══════════════════════════════════════════════════════
+   RENDER AGENT GRID
+═══════════════════════════════════════════════════════ */
+function renderGrid() {
+  const grid = document.getElementById('agentsGrid');
+  grid.innerHTML = AGENTS.map((a, i) => `
+    <div class="agent-card" onclick="openAgent('${a.id}')"
+      style="--ac:${a.color};animation-delay:${a.delay}ms;">
+      <div class="glow-bg" style="background:${a.color};"></div>
+      <div class="agent-icon-wrap" style="background:${a.grad};box-shadow:0 4px 16px ${a.color}30;">
+        ${a.emoji}
+      </div>
+      <div class="agent-name" style="color:${a.color}">${a.name}</div>
+      <div class="agent-desc">${a.desc}</div>
+      <div class="agent-cta" style="background:${a.color}20;color:${a.color};border:1px solid ${a.color}40;">
+        Consulter →
+      </div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   OPEN AGENT → switch to chat view
+═══════════════════════════════════════════════════════ */
+function openAgent(id) {
+  currentAgent = AGENTS.find(a => a.id === id);
+  if (!currentAgent) return;
+  const A = currentAgent;
+
+  /* Header */
+  document.getElementById('chatIcon').style.background   = A.grad;
+  document.getElementById('chatIcon').style.boxShadow    = `0 4px 14px ${A.color}30`;
+  document.getElementById('chatIcon').textContent        = A.emoji;
+  document.getElementById('chatName').textContent        = 'Agent ' + A.name;
+  document.getElementById('chatDesc').textContent        = A.desc;
+
+  /* Reset messages */
+  messages = [];
+  document.getElementById('messagesArea').innerHTML = `
+    <div class="chips-wrap" id="chipsWrap">
+      <div class="chips-label">SUGGESTIONS RAPIDES</div>
+      <div class="chips-list" id="chipsList">
+        ${A.chips.map(c => `
+          <div class="chip" onclick="sendChip(this.dataset.q)" data-q="${c}"
+            style="background:${A.color}18;border-color:${A.color}40;color:${A.color};">
+            ${c}
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  /* Send btn color */
+  document.getElementById('sendBtn').style.background   = A.color;
+  document.getElementById('sendBtn').style.color        = (A.color === '#FFE000') ? '#000' : '#000';
+  document.getElementById('sendBtn').style.boxShadow    = `0 4px 14px ${A.color}40`;
+
+  /* API key check */
+  document.getElementById('apiNotice').style.display = API_KEY === 'VOTRE_CLE_API' ? 'block' : 'none';
+
+  /* Switch views */
+  document.getElementById('viewList').classList.add('hidden');
+  document.getElementById('viewChat').classList.add('active');
+  document.getElementById('msgInput').focus();
+}
+
+function goBack() {
+  document.getElementById('viewList').classList.remove('hidden');
+  document.getElementById('viewChat').classList.remove('active');
+  currentAgent = null;
+  messages     = [];
+}
+
+/* ═══════════════════════════════════════════════════════
+   SEND MESSAGE
+═══════════════════════════════════════════════════════ */
+function sendChip(q) {
+  document.getElementById('msgInput').value = q;
+  sendMessage();
+}
+
+function onInput(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  document.getElementById('sendBtn').disabled = el.value.trim() === '';
+}
+
+function onKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!document.getElementById('sendBtn').disabled) sendMessage();
+  }
+}
+
+async function sendMessage() {
+  if (isLoading || !currentAgent) return;
+  const input  = document.getElementById('msgInput');
+  const text   = input.value.trim();
+  if (!text) return;
+
+  /* Add user bubble */
+  messages.push({ role: 'user', content: text });
+  appendBubble('user', text);
+
+  /* Clear input */
+  input.value = '';
+  input.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+
+  /* Hide chips */
+  const cw = document.getElementById('chipsWrap');
+  if (cw) cw.style.display = 'none';
+
+  /* Typing indicator */
+  showTyping();
+  isLoading = true;
+
+  try {
+    const reply = await callClaude(text);
+    hideTyping();
+    messages.push({ role: 'assistant', content: reply });
+    appendBubble('ai', reply);
+  } catch (err) {
+    hideTyping();
+    const errMsg = API_KEY === 'VOTRE_CLE_API'
+      ? '⚙️ Configure ta clé API Anthropic dans le code (ligne API_KEY) pour activer les réponses IA.'
+      : '❌ Erreur de connexion. Vérifie ta clé API ou ta connexion internet.\n\n' + err.message;
+    appendBubble('ai', errMsg);
+  } finally {
+    isLoading = false;
+    document.getElementById('sendBtn').disabled = false;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   CLAUDE API CALL
+═══════════════════════════════════════════════════════ */
+async function callClaude(userText) {
+  const payload = {
+    model:      'claude-sonnet-4-20250514',
+    max_tokens: 1200,
+    system:     currentAgent.sys,
+    messages:   messages.slice(-20).map(m => ({ role: m.role, content: m.content })),
+  };
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method:  'POST',
+    headers: {
+      'Content-Type':         'application/json',
+      'x-api-key':            API_KEY,
+      'anthropic-version':    '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'HTTP ' + res.status);
+  }
+
+  const data = await res.json();
+  return data.content?.find(c => c.type === 'text')?.text || 'Pas de réponse.';
+}
+
+/* ═══════════════════════════════════════════════════════
+   DOM HELPERS
+═══════════════════════════════════════════════════════ */
+function appendBubble(role, text) {
+  const area = document.getElementById('messagesArea');
+  const A    = currentAgent;
+  const row  = document.createElement('div');
+  row.className = 'msg-row ' + role;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + role;
+
+  if (role === 'ai') {
+    bubble.innerHTML = renderMarkdown(text);
+    const av = document.createElement('div');
+    av.className = 'msg-avatar';
+    av.style.background = A.grad;
+    av.style.boxShadow  = `0 3px 10px ${A.color}30`;
+    av.textContent = A.emoji;
+    row.appendChild(av);
+    row.appendChild(bubble);
+  } else {
+    bubble.textContent = text;
+    bubble.style.background = A.color;
+    row.appendChild(bubble);
+  }
+
+  area.appendChild(row);
+  area.scrollTop = area.scrollHeight;
+}
+
+function renderMarkdown(text) {
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g,'<em>$1</em>')
+    .replace(/`(.*?)`/g,'<code>$1</code>')
+    .replace(/^> (.+)$/gm,'<blockquote>$1</blockquote>')
+    .replace(/^• (.+)$/gm,'<li>$1</li>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/^\d+\. (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>')
+    .replace(/\n\n/g,'</p><p>')
+    .replace(/\n/g,'<br>');
+}
+
+let typingEl = null;
+function showTyping() {
+  const area = document.getElementById('messagesArea');
+  const A    = currentAgent;
+  typingEl   = document.createElement('div');
+  typingEl.className = 'typing-row';
+  typingEl.innerHTML = `
+    <div class="msg-avatar" style="background:${A.grad};box-shadow:0 3px 10px ${A.color}30;">${A.emoji}</div>
+    <div class="typing-bubble">
+      <div class="typing-dot" style="background:${A.color}"></div>
+      <div class="typing-dot" style="background:${A.color}"></div>
+      <div class="typing-dot" style="background:${A.color}"></div>
+    </div>`;
+  area.appendChild(typingEl);
+  area.scrollTop = area.scrollHeight;
+}
+function hideTyping() {
+  if (typingEl) { typingEl.remove(); typingEl = null; }
+}
+
+function clearChat() {
+  messages = [];
+  const area = document.getElementById('messagesArea');
+  const A = currentAgent;
+  area.innerHTML = `
+    <div class="chips-wrap" id="chipsWrap">
+      <div class="chips-label">SUGGESTIONS RAPIDES</div>
+      <div class="chips-list">
+        ${A.chips.map(c => `
+          <div class="chip" onclick="sendChip(this.dataset.q)" data-q="${c}"
+            style="background:${A.color}18;border-color:${A.color}40;color:${A.color};">
+            ${c}
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+/* ── INIT ── */
+renderGrid();
+</script>
+</body>
+</html>
