@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040608">
+<title>Tachygraphe (test) — ROUTIA</title>
+<style>
+  :root{
+    --bg:#040608; --card:#0c1117; --line:#1a222c; --text:#E4EBF8; --muted:#8A9BBE;
+    --amber:#FFAA00; --green:#00E87A; --red:#FF3355; --cyan:#00DFFF;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    padding:16px 16px 40px;max-width:640px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  header a{color:var(--muted);text-decoration:none;font-size:14px}
+  h1{font-size:20px;margin:0}
+  h1 span{color:var(--amber)}
+  .tag{font-size:11px;color:var(--bg);background:var(--amber);border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{background:var(--amber);color:#111;border:0;border-radius:10px;padding:12px 14px;font-weight:700;font-size:15px;cursor:pointer}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:600}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  input,select{background:#05080c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
+  input#pin{width:120px;letter-spacing:.4em;font-family:var(--mono);text-align:center}
+  .status{display:flex;align-items:center;gap:8px;font-size:15px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+  .dot.ok{background:var(--green)} .dot.wait{background:var(--amber)} .dot.err{background:var(--red)}
+  .hint{font-size:13px;color:var(--muted);line-height:1.45;margin:8px 0 0}
+  ol.hint{padding-left:18px;margin:0}
+  #log{font-family:var(--mono);font-size:11.5px;line-height:1.5;background:#02040a;border:1px solid var(--line);
+    border-radius:10px;padding:10px;height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  .tx{color:var(--cyan)} .rx{color:var(--green)} .er{color:var(--red)} .in{color:var(--muted)}
+  details summary{cursor:pointer;color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .grid label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  .result{font-family:var(--mono);font-size:12px;color:var(--text);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ROUT<span>IA</span> · Tachygraphe <span class="tag">test</span></h1>
+  <a href="/">← Retour</a>
+</header>
+
+<div class="card" id="unsupported" hidden>
+  <h2>Navigateur non compatible</h2>
+  <p class="hint">Cette page a besoin de Chrome sur Android (version récente) pour se connecter en Bluetooth au tachygraphe. Ouvre-la dans Chrome ou dans l'appli ROUTIA installée depuis le Play Store.</p>
+</div>
+
+<div class="card">
+  <h2>Avant de commencer</h2>
+  <ol class="hint">
+    <li>Tachygraphe intelligent (DTCO 4.0/4.1, SE5000 Smart…) avec le Bluetooth activé dans son menu.</li>
+    <li>Appaire-le d'abord dans les réglages Bluetooth du téléphone.</li>
+    <li>Carte conducteur insérée et partage des données accepté sur le tachygraphe, sinon les temps restent cachés.</li>
+    <li>Le code PIN (4 chiffres) s'affiche sur l'écran du tachygraphe.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>Connexion</h2>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Non connecté</span></div>
+  <div class="row" style="margin-top:12px">
+    <button id="btnConnect">Choisir le tachygraphe</button>
+    <button id="btnDisconnect" class="ghost" disabled>Déconnecter</button>
+  </div>
+</div>
+
+<div class="card" id="pinCard" hidden>
+  <h2>Code PIN du tachygraphe</h2>
+  <div class="row">
+    <input id="pin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+    <button id="btnPin">Valider</button>
+  </div>
+  <p class="hint" id="pinHint">Attention : après 3 erreurs, le tachygraphe bloque le téléphone 30 s, puis de plus en plus longtemps.</p>
+</div>
+
+<div class="card">
+  <h2>Données</h2>
+  <div class="row">
+    <button id="btnPersonal" class="ghost" disabled>Temps de conduite</button>
+    <button id="btnStandard" class="ghost" disabled>Infos véhicule</button>
+    <button id="btnEvents" class="ghost" disabled>Événements</button>
+  </div>
+  <div class="result" id="result"></div>
+  <p class="hint">Phase de test : les réponses s'affichent en brut. Le décodage des temps de conduite sera ajouté après un premier essai sur un vrai tachygraphe.</p>
+</div>
+
+<div class="card">
+  <h2>Journal</h2>
+  <div id="log"></div>
+  <div class="row" style="margin-top:10px">
+    <button id="btnCopy" class="ghost">Copier le journal</button>
+    <button id="btnClear" class="ghost">Effacer</button>
+  </div>
+  <p class="hint">Après un essai, copie le journal et envoie-le : il sert à finaliser le décodage.</p>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Réglages avancés (pour le test)</summary>
+    <p class="hint">Le règlement se contredit sur quelques points. Ces réglages permettent d'essayer les deux lectures sans modifier le code.</p>
+    <div class="grid">
+      <label>LEN de la demande de données
+        <select id="optLenReq"><option value="table" selected>1 (tableau 3)</option><option value="strict">0 (texte)</option></select>
+      </label>
+      <label>Format des chiffres du PIN
+        <select id="optPinFmt"><option value="int" selected>Entiers 0–9</option><option value="ascii">ASCII '0'–'9'</option></select>
+      </label>
+      <label>TRTP hors demande de données
+        <select id="optTrtp"><option value="255" selected>FF</option><option value="0">00</option></select>
+      </label>
+      <label>Envoi automatique
+        <select id="optAuto"><option value="1" selected>Demander les temps dès la connexion</option><option value="0">Manuel</option></select>
+      </label>
+    </div>
+  </details>
+</div>
+
+<script>
+/* ===== Interface ITS du tachygraphe — Règlement (UE) 2016/799, annexe 1C, appendice 13 =====
+   Transport : Bluetooth classique, profil SPP (RFCOMM), via l'API Web Serial (Chrome Android / ordinateur).
+   Trame : TGT SRC LEN SID TRTP CC CM DATA CS  — big endian, CS = somme des octets précédents mod 256.
+   Le tachygraphe a toujours l'ID 0xEE ; l'appli commence avec 0xA0 puis utilise l'ID attribué (SID 02). */
+
+const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
+const VU_ID = 0xEE, NEW_ID = 0xA0, NO_SEG = 0xFF;
+const SID = {
+  RequestPIN:0x01, SendITSID:0x02, SendPIN:0x03, PairingResult:0x04, SendPUC:0x05,
+  BanLiftingResult:0x06, RequestRejected:0x07, RequestData:0x08, RequestAccepted:0x09,
+  DataUnavailable:0x0A, NegativeAnswer:0x0B
+};
+const SID_NAME = Object.fromEntries(Object.entries(SID).map(([k,v])=>[v,k]));
+const TRTP = { standardTachData:1, personalTachData:2, gnssData:3, standardEventData:4, personalEventData:5, standardFaultData:6, manufacturerData:7 };
+const TRTP_NAME = Object.fromEntries(Object.entries(TRTP).map(([k,v])=>[v,k]));
+const NEG = { 0x10:'Refus général', 0x11:'Service non supporté', 0x12:'Sous-fonction non supportée',
+  0x13:'Longueur de message incorrecte', 0x22:'Séquence incorrecte', 0x31:'Hors limites', 0x33:'Hors limites',
+  0x78:'Réponse en attente (tachygraphe occupé)', 0xFB:'ITSID incorrect / introuvable', 0xFC:'ITSID incorrect / introuvable' };
+
+const $ = id => document.getElementById(id);
+const hex = arr => Array.from(arr, b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+
+let port = null, reader = null, writer = null, myId = NEW_ID, rxBuf = [], pendingTrtp = null;
+let paired = false, pinFails = 0, segments = {};
+
+/* ---------- Journal ---------- */
+function log(cls, msg){
+  const t = new Date().toLocaleTimeString('fr-FR');
+  const line = document.createElement('div');
+  line.className = cls; line.textContent = `${t}  ${msg}`;
+  $('log').appendChild(line); $('log').scrollTop = $('log').scrollHeight;
+}
+function setStatus(state, text){ $('dot').className = 'dot ' + state; $('statusText').textContent = text; }
+
+/* ---------- Trames ---------- */
+function checksum(bytes){ return bytes.reduce((s,b)=>(s+b)&0xFF, 0); }
+
+function buildFrame(sid, trtp, data = [], lenOverride = null){
+  const len = lenOverride ?? data.length;
+  const body = [VU_ID, myId, len, sid, trtp, NO_SEG, NO_SEG, ...data];
+  return Uint8Array.from([...body, checksum(body)]);
+}
+
+async function send(sid, trtp, data = [], lenOverride = null){
+  if(!writer) return;
+  const f = buildFrame(sid, trtp, data, lenOverride);
+  log('tx', `→ ${SID_NAME[sid]}${sid===SID.RequestData ? ' ('+TRTP_NAME[trtp]+')' : ''}  [${hex(f)}]`);
+  await writer.write(f);
+}
+
+/* Découpe le flux reçu en trames. La règle de calcul de LEN est ambiguë dans le texte :
+   on essaie les deux longueurs possibles et on garde celle dont la somme de contrôle est juste. */
+function extractFrames(){
+  const frames = [];
+  while(rxBuf.length >= 8){
+    const len = rxBuf[2];
+    let found = false;
+    for(const total of [len + 8, len + 7]){
+      if(rxBuf.length < total) continue;
+      const fr = rxBuf.slice(0, total);
+      if(checksum(fr.slice(0,-1)) === fr[fr.length-1]){
+        frames.push({ raw: fr, total, dataStart: 7 });
+        rxBuf = rxBuf.slice(total); found = true; break;
+      }
+    }
+    if(!found){
+      if(rxBuf.length < len + 8) break;               // trame incomplète : on attend la suite
+      log('er', `Octet ignoré (somme de contrôle invalide) : ${hex([rxBuf[0]])}`);
+      rxBuf.shift();                                  // resynchronisation
+    }
+  }
+  return frames;
+}
+
+/* ---------- Traitement des messages du tachygraphe ---------- */
+async function handleFrame({ raw, dataStart }){
+  const [tgt, src, len, sid, trtp, cc, cm] = raw;
+  const data = raw.slice(dataStart, raw.length - 1);
+  log('rx', `← ${SID_NAME[sid] || 'SID '+sid.toString(16)}  [${hex(raw)}]`);
+
+  switch(sid){
+    case SID.SendITSID:
+      if(data.length){ myId = data[0]; log('in', `ID attribué par le tachygraphe : ${myId.toString(16).toUpperCase()}`); }
+      break;
+
+    case SID.RequestPIN:
+      setStatus('wait', 'Code PIN demandé');
+      $('pinCard').hidden = false; $('pin').focus();
+      break;
+
+    case SID.PairingResult: {
+      const ok = data[0] === 0x01 || data[0] === 0xFF;
+      if(ok){
+        paired = true; pinFails = 0; $('pinCard').hidden = true;
+        setStatus('ok', 'Connecté et autorisé');
+        enableData(true);
+        if($('optAuto').value === '1') requestData(TRTP.personalTachData);
+      } else {
+        pinFails++;
+        setStatus('err', `PIN refusé (${pinFails} erreur${pinFails>1?'s':''})`);
+        $('pinHint').textContent = pinFails >= 2
+          ? 'Encore une erreur et le tachygraphe bloque le téléphone. Vérifie bien le code affiché.'
+          : 'PIN incorrect. Vérifie le code affiché sur le tachygraphe.';
+      }
+      break;
+    }
+
+    case SID.RequestRejected:
+      setStatus('err', 'Téléphone bloqué temporairement par le tachygraphe');
+      log('er', `Blocage en cours. Durée restante (format brut) : ${hex(data)}`);
+      break;
+
+    case SID.RequestAccepted:
+      if(cc !== NO_SEG && cm !== NO_SEG){
+        (segments[trtp] ||= []).push(...data);
+        log('in', `Partie ${cc}/${cm} reçue`);
+        if(cc < cm) return;
+        showData(trtp, segments[trtp]); delete segments[trtp];
+      } else showData(trtp, data);
+      if(!paired){ paired = true; setStatus('ok', 'Connecté et autorisé'); enableData(true); }
+      break;
+
+    case SID.DataUnavailable: {
+      const code = data[0];
+      const msg = code === 0x11 ? 'Données personnelles non partagées : le chauffeur doit accepter le partage sur le tachygraphe.'
+                : 'Aucune donnée disponible pour le moment.';
+      $('result').textContent = msg; log('er', msg);
+      break;
+    }
+
+    case SID.NegativeAnswer:
+      log('er', `Refus (${SID_NAME[trtp] || trtp}) : ${NEG[data[0]] || 'code '+hex([data[0]])}`);
+      break;
+
+    case SID.BanLiftingResult:
+      log('in', data[0] ? 'Déblocage accepté' : 'Code de déblocage refusé');
+      break;
+  }
+}
+
+function showData(trtp, bytes){
+  $('result').textContent = `${TRTP_NAME[trtp] || 'type '+trtp} — ${bytes.length} octets reçus\n${hex(bytes)}`;
+  log('in', `Données ${TRTP_NAME[trtp]} : ${bytes.length} octets`);
+}
+
+/* ---------- Actions ---------- */
+async function requestData(type){
+  pendingTrtp = type;
+  const lenOverride = $('optLenReq').value === 'table' ? 1 : 0;
+  await send(SID.RequestData, type, [], lenOverride);
+}
+
+async function sendPin(){
+  const pin = $('pin').value.trim();
+  if(!/^\d{4}$/.test(pin)){ $('pinHint').textContent = 'Le code doit faire 4 chiffres.'; return; }
+  if(pinFails >= 2 && !confirm('Dernier essai avant blocage. Envoyer ce code ?')) return;
+  const digits = [...pin].map(d => $('optPinFmt').value === 'ascii' ? d.charCodeAt(0) : Number(d));
+  await send(SID.SendPIN, Number($('optTrtp').value), digits);
+  $('pin').value = '';
+}
+
+function enableData(on){ ['btnPersonal','btnStandard','btnEvents'].forEach(id => $(id).disabled = !on); }
+
+async function readLoop(){
+  try{
+    while(port?.readable){
+      reader = port.readable.getReader();
+      while(true){
+        const { value, done } = await reader.read();
+        if(done) break;
+        rxBuf.push(...value);
+        for(const fr of extractFrames()) await handleFrame(fr);
+      }
+      reader.releaseLock();
+    }
+  }catch(e){ log('er', 'Lecture interrompue : ' + e.message); }
+  finally{ cleanup('Connexion perdue'); }
+}
+
+async function connect(){
+  try{
+    port = await navigator.serial.requestPort({
+      filters: [{ bluetoothServiceClassId: SPP_UUID }],
+      allowedBluetoothServiceClassIds: [SPP_UUID]
+    });
+    setStatus('wait', 'Connexion…');
+    await port.open({ baudRate: 115200 });   // ignoré en Bluetooth, mais obligatoire pour l'API
+    writer = port.writable.getWriter();
+    myId = NEW_ID; rxBuf = []; paired = false; segments = {};
+    log('in', 'Port Bluetooth ouvert');
+    $('btnConnect').disabled = true; $('btnDisconnect').disabled = false;
+    setStatus('wait', 'Connecté, en attente du tachygraphe');
+    readLoop();
+    // Première demande : le tachygraphe répond par un ID, un PIN ou les données si le téléphone est déjà autorisé.
+    await requestData(TRTP.personalTachData);
+  }catch(e){
+    if(e.name !== 'NotFoundError') log('er', 'Connexion impossible : ' + e.message);
+    cleanup(e.name === 'NotFoundError' ? 'Aucun appareil choisi' : 'Échec de connexion', e.name !== 'NotFoundError');
+  }
+}
+
+async function cleanup(text, isErr = false){
+  try{ writer?.releaseLock(); }catch{}
+  try{ await reader?.cancel(); }catch{}
+  try{ await port?.close(); }catch{}
+  port = reader = writer = null; paired = false;
+  enableData(false); $('pinCard').hidden = true;
+  $('btnConnect').disabled = false; $('btnDisconnect').disabled = true;
+  setStatus(isErr ? 'err' : '', text || 'Non connecté');
+}
+
+/* ---------- Démarrage ---------- */
+if(!('serial' in navigator)){
+  $('unsupported').hidden = false; $('btnConnect').disabled = true;
+  setStatus('err', 'Bluetooth série indisponible sur ce navigateur');
+}
+$('btnConnect').onclick = connect;
+$('btnDisconnect').onclick = () => cleanup('Déconnecté');
+$('btnPin').onclick = sendPin;
+$('pin').addEventListener('keydown', e => { if(e.key === 'Enter') sendPin(); });
+$('btnPersonal').onclick = () => requestData(TRTP.personalTachData);
+$('btnStandard').onclick = () => requestData(TRTP.standardTachData);
+$('btnEvents').onclick = () => requestData(TRTP.standardEventData);
+$('btnClear').onclick = () => { $('log').textContent = ''; };
+$('btnCopy').onclick = async () => {
+  const txt = $('log').innerText;
+  try{ await navigator.clipboard.writeText(txt); log('in','Journal copié'); }
+  catch{ log('er','Copie impossible : sélectionne le texte à la main'); }
+};
+</script>
+</body>
+</html>
