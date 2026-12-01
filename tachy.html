@@ -1,358 +1,634 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#040608">
-<title>Tachygraphe (test) — ROUTIA</title>
+<title>Tachygraphe — ROUTIA</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
 <style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
   :root{
-    --bg:#040608; --card:#0c1117; --line:#1a222c; --text:#E4EBF8; --muted:#8A9BBE;
-    --amber:#FFAA00; --green:#00E87A; --red:#FF3355; --cyan:#00DFFF;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --bg:#040608;--s1:#080C14;--s2:#0C1220;--s3:#111928;--border:#1A2840;--borderL:#243555;
+    --amber:#FFAA00;--amberL:#FFC740;--cyan:#00DFFF;--green:#00E87A;--red:#FF3355;--yellow:#FFE000;--purple:#AA55FF;
+    --text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A;--mono:'Courier New',monospace;
   }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-    padding:16px 16px 40px;max-width:640px;margin:0 auto}
-  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-  header a{color:var(--muted);text-decoration:none;font-size:14px}
-  h1{font-size:20px;margin:0}
-  h1 span{color:var(--amber)}
-  .tag{font-size:11px;color:var(--bg);background:var(--amber);border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:middle}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-  .card h2{font-size:14px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  button{background:var(--amber);color:#111;border:0;border-radius:10px;padding:12px 14px;font-weight:700;font-size:15px;cursor:pointer}
-  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:600}
-  button:disabled{opacity:.4;cursor:not-allowed}
-  input,select{background:#05080c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
-  input#pin{width:120px;letter-spacing:.4em;font-family:var(--mono);text-align:center}
-  .status{display:flex;align-items:center;gap:8px;font-size:15px}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
-  .dot.ok{background:var(--green)} .dot.wait{background:var(--amber)} .dot.err{background:var(--red)}
-  .hint{font-size:13px;color:var(--muted);line-height:1.45;margin:8px 0 0}
-  ol.hint{padding-left:18px;margin:0}
-  #log{font-family:var(--mono);font-size:11.5px;line-height:1.5;background:#02040a;border:1px solid var(--line);
-    border-radius:10px;padding:10px;height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-  .tx{color:var(--cyan)} .rx{color:var(--green)} .er{color:var(--red)} .in{color:var(--muted)}
-  details summary{cursor:pointer;color:var(--muted);font-size:14px}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-  .grid label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
-  .result{font-family:var(--mono);font-size:12px;color:var(--text);margin-top:8px}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;overscroll-behavior:none}
+  button{font-family:inherit;cursor:pointer}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes wave{0%{transform:scale(.6);opacity:.7}100%{transform:scale(1.6);opacity:0}}
+
+  #app{max-width:440px;margin:0 auto;padding:16px 14px 40px;animation:fadeUp .35s ease}
+  .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .back{color:var(--textD);text-decoration:none;font-size:22px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--s2);border:1px solid var(--border)}
+  .logo{font-size:22px;font-weight:900;letter-spacing:-1px}
+  .logo span{color:var(--amber)}
+  .beta{font-size:10px;font-weight:800;letter-spacing:1px;color:#000;background:var(--amber);border-radius:20px;padding:3px 8px}
+
+  .hero{position:relative;overflow:hidden;background:var(--s2);border:1.5px solid var(--border);border-radius:22px;padding:20px 18px;margin-bottom:12px;display:flex;gap:16px;align-items:center}
+  .hero::before{content:'';position:absolute;top:-70px;right:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#FFAA0018 0%,transparent 70%)}
+  .hero-ico{position:relative;flex-shrink:0;width:64px;height:64px}
+  .hero-ico .w{position:absolute;inset:0;border-radius:50%;border:2px solid var(--amber);opacity:0}
+  .live .hero-ico .w{animation:wave 2.2s ease-out infinite}
+  .live .hero-ico .w:nth-child(2){animation-delay:1.1s}
+  .hero h1{font-size:19px;line-height:1.25;margin-bottom:6px}
+  .hero p{font-size:13px;color:var(--textD);line-height:1.45}
+
+  .card{background:var(--s2);border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:12px;animation:fadeUp .3s ease}
+  .label{font-size:10px;letter-spacing:2px;color:var(--textD);text-transform:uppercase;margin-bottom:12px;font-weight:700}
+
+  /* Étapes */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+  .step{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:9px 4px;text-align:center;transition:all .25s}
+  .step b{display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0 auto 4px;border-radius:50%;font-size:11px;background:var(--s3);color:var(--textD)}
+  .step span{font-size:10px;color:var(--dim);font-weight:600}
+  .step.now{border-color:var(--amber);background:#FFAA000F}
+  .step.now b{background:var(--amber);color:#000}
+  .step.now span{color:var(--text)}
+  .step.done b{background:var(--green);color:#000}
+  .step.done span{color:var(--textD)}
+
+  /* Liste de préparation */
+  .check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
+  .check:last-of-type{border-bottom:0}
+  .check i{font-style:normal;font-size:20px;width:28px;text-align:center;flex-shrink:0}
+  .check b{display:block;font-size:14px;margin-bottom:2px}
+  .check span{font-size:12px;color:var(--textD);line-height:1.4}
+
+  .btn{width:100%;border:0;border-radius:14px;padding:16px;font-size:16px;font-weight:800;background:var(--amber);color:#000;margin-top:14px;transition:transform .15s,opacity .2s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.4}
+  .btn.sec{background:var(--s3);color:var(--text);border:1px solid var(--borderL);font-weight:700;font-size:14px;padding:13px}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .btn-row .btn{margin-top:0}
+  .link{display:block;width:100%;background:none;border:0;color:var(--textD);font-size:13px;margin-top:12px;text-decoration:underline;text-underline-offset:3px}
+
+  /* Statut */
+  .status{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--dim);flex-shrink:0}
+  .dot.ok{background:var(--green);animation:pulse 2s infinite}
+  .dot.wait{background:var(--amber);animation:pulse 1s infinite}
+  .dot.err{background:var(--red)}
+  .spinner{width:44px;height:44px;border:4px solid var(--s3);border-top-color:var(--amber);border-radius:50%;animation:spin .9s linear infinite;margin:6px auto 14px}
+  .center{text-align:center}
+  .muted{font-size:13px;color:var(--textD);line-height:1.5}
+
+  /* PIN */
+  .pin{width:100%;background:var(--s1);border:1.5px solid var(--borderL);border-radius:14px;color:var(--text);font-family:var(--mono);font-size:34px;font-weight:700;text-align:center;letter-spacing:18px;padding:14px 0 14px 18px;outline:none}
+  .pin:focus{border-color:var(--amber)}
+  .warn{margin-top:10px;font-size:12px;color:var(--textD);line-height:1.45}
+  .warn.hot{color:var(--red)}
+  .tachy-screen{margin:4px 0 14px;background:#0a1a10;border:2px solid #1d3b27;border-radius:10px;padding:10px 12px;font-family:var(--mono);color:#7CFFB2;font-size:14px;letter-spacing:1px}
+  .tachy-screen small{display:block;font-size:10px;color:#3f7a55;letter-spacing:2px;margin-bottom:4px}
+
+  /* Tableau de bord */
+  .activity{display:flex;align-items:center;justify-content:space-between;background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .activity .a-ico{font-size:26px;margin-right:10px}
+  .activity .a-lbl{font-size:10px;letter-spacing:1.5px;color:var(--textD);text-transform:uppercase}
+  .activity .a-val{font-size:18px;font-weight:800}
+  .activity .a-since{font-family:var(--mono);font-size:13px;color:var(--textD);text-align:right}
+  .gauge{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+  .g-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .g-name{font-size:12px;color:var(--textD);font-weight:600}
+  .g-val{font-family:var(--mono);font-size:20px;font-weight:700}
+  .g-val small{font-size:12px;color:var(--dim)}
+  .bar{height:8px;background:var(--s3);border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:6px;transition:width .6s ease,background .3s}
+  .g-left{font-size:11px;color:var(--textD);margin-top:6px}
+  .next{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#FFAA0016,#FFAA0006);border:1px solid #FFAA0055;border-radius:14px;padding:12px 14px;margin-top:4px}
+  .next i{font-style:normal;font-size:24px}
+  .next b{display:block;font-size:14px}
+  .next span{font-size:12px;color:var(--textD)}
+  .updated{font-size:11px;color:var(--dim);text-align:center;margin-top:10px}
+  .toggle{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--textD)}
+  .sw{position:relative;width:44px;height:26px;background:var(--s3);border:1px solid var(--borderL);border-radius:20px;transition:background .2s}
+  .sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--textD);transition:all .2s}
+  .sw.on{background:var(--amber);border-color:var(--amber)}
+  .sw.on::after{left:21px;background:#000}
+  .raw{margin-top:10px;background:var(--s1);border:1px dashed var(--borderL);border-radius:12px;padding:12px;font-size:12px;color:var(--textD);line-height:1.45}
+  .raw code{display:block;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--cyan);word-break:break-all;max-height:110px;overflow:auto}
+  .kv{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .kv:last-child{border-bottom:0}
+  .kv span{color:var(--textD)}
+  .notice{margin-top:10px;background:#FF335512;border:1px solid #FF335555;border-radius:12px;padding:12px;font-size:13px;line-height:1.45}
+
+  /* Explications */
+  details{background:var(--s2);border:1px solid var(--border);border-radius:14px;margin-bottom:8px;overflow:hidden}
+  summary{list-style:none;padding:14px 16px;font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:'+';color:var(--amber);font-size:20px;font-weight:400;transition:transform .2s}
+  details[open] summary::after{transform:rotate(45deg)}
+  .d-body{padding:0 16px 16px;font-size:13px;color:var(--textD);line-height:1.55}
+  .d-body p+p{margin-top:8px}
+  .d-body ol,.d-body ul{padding-left:18px}
+  .d-body li{margin-bottom:6px}
+  .d-body strong{color:var(--text)}
+
+  #log{font-family:var(--mono);font-size:10.5px;line-height:1.5;background:#02040a;border:1px solid var(--border);border-radius:10px;padding:10px;height:200px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin-top:4px}
+  .tx{color:var(--cyan)}.rx{color:var(--green)}.er{color:var(--red)}.in{color:var(--textD)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .grid label{font-size:11px;color:var(--textD);display:flex;flex-direction:column;gap:4px}
+  select{background:var(--s1);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px;font-size:13px}
+  .foot{font-size:11px;color:var(--dim);text-align:center;line-height:1.5;margin-top:18px;padding:0 8px}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>
-  <h1>ROUT<span>IA</span> · Tachygraphe <span class="tag">test</span></h1>
-  <a href="/">← Retour</a>
-</header>
+<div id="app">
 
-<div class="card" id="unsupported" hidden>
-  <h2>Navigateur non compatible</h2>
-  <p class="hint">Cette page a besoin de Chrome sur Android (version récente) pour se connecter en Bluetooth au tachygraphe. Ouvre-la dans Chrome ou dans l'appli ROUTIA installée depuis le Play Store.</p>
-</div>
-
-<div class="card">
-  <h2>Avant de commencer</h2>
-  <ol class="hint">
-    <li>Tachygraphe intelligent (DTCO 4.0/4.1, SE5000 Smart…) avec le Bluetooth activé dans son menu.</li>
-    <li>Appaire-le d'abord dans les réglages Bluetooth du téléphone.</li>
-    <li>Carte conducteur insérée et partage des données accepté sur le tachygraphe, sinon les temps restent cachés.</li>
-    <li>Le code PIN (4 chiffres) s'affiche sur l'écran du tachygraphe.</li>
-  </ol>
-</div>
-
-<div class="card">
-  <h2>Connexion</h2>
-  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Non connecté</span></div>
-  <div class="row" style="margin-top:12px">
-    <button id="btnConnect">Choisir le tachygraphe</button>
-    <button id="btnDisconnect" class="ghost" disabled>Déconnecter</button>
+  <div class="header">
+    <a class="back" href="index.html" aria-label="Retour">‹</a>
+    <div class="logo">ROUT<span>IA</span></div>
+    <span class="beta">BÊTA</span>
   </div>
-</div>
 
-<div class="card" id="pinCard" hidden>
-  <h2>Code PIN du tachygraphe</h2>
-  <div class="row">
-    <input id="pin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
-    <button id="btnPin">Valider</button>
+  <div class="hero" id="hero">
+    <div class="hero-ico">
+      <div class="w"></div><div class="w"></div>
+      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+        <rect x="6" y="18" width="52" height="30" rx="6" fill="#111928" stroke="#FFAA00" stroke-width="2"/>
+        <rect x="12" y="24" width="26" height="10" rx="2" fill="#0a1a10" stroke="#1d3b27"/>
+        <text x="25" y="32" font-size="7" font-family="Courier New" fill="#7CFFB2" text-anchor="middle">04:30</text>
+        <rect x="12" y="38" width="16" height="4" rx="1" fill="#243555"/>
+        <rect x="32" y="38" width="16" height="4" rx="1" fill="#243555"/>
+        <circle cx="48" cy="29" r="4" fill="none" stroke="#FFAA00" stroke-width="2"/>
+        <path d="M44 10 l6 5 -6 5 M50 15 h-10" stroke="#00DFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Ton tachygraphe, dans ta poche</h1>
+      <p>Tes temps de conduite et de repos lus en direct sur ton tachygraphe intelligent, en Bluetooth.</p>
+    </div>
   </div>
-  <p class="hint" id="pinHint">Attention : après 3 erreurs, le tachygraphe bloque le téléphone 30 s, puis de plus en plus longtemps.</p>
-</div>
 
-<div class="card">
-  <h2>Données</h2>
-  <div class="row">
-    <button id="btnPersonal" class="ghost" disabled>Temps de conduite</button>
-    <button id="btnStandard" class="ghost" disabled>Infos véhicule</button>
-    <button id="btnEvents" class="ghost" disabled>Événements</button>
+  <div class="steps" id="steps">
+    <div class="step" data-s="1"><b>1</b><span>Préparer</span></div>
+    <div class="step" data-s="2"><b>2</b><span>Connecter</span></div>
+    <div class="step" data-s="3"><b>3</b><span>Code PIN</span></div>
+    <div class="step" data-s="4"><b>4</b><span>Mes temps</span></div>
   </div>
-  <div class="result" id="result"></div>
-  <p class="hint">Phase de test : les réponses s'affichent en brut. Le décodage des temps de conduite sera ajouté après un premier essai sur un vrai tachygraphe.</p>
-</div>
 
-<div class="card">
-  <h2>Journal</h2>
-  <div id="log"></div>
-  <div class="row" style="margin-top:10px">
-    <button id="btnCopy" class="ghost">Copier le journal</button>
-    <button id="btnClear" class="ghost">Effacer</button>
-  </div>
-  <p class="hint">Après un essai, copie le journal et envoie-le : il sert à finaliser le décodage.</p>
-</div>
+  <!-- 1. Préparation -->
+  <section class="card" id="vPrepare">
+    <div class="label">Avant de commencer</div>
+    <div class="check"><i>🚛</i><div><b>Un tachygraphe intelligent</b><span>VDO DTCO 4.0 / 4.1 ou Stoneridge SE5000 Smart. Les camions immatriculés depuis mi-2019 en sont équipés.</span></div></div>
+    <div class="check"><i>💳</i><div><b>Ta carte conducteur insérée</b><span>Et le partage des données accepté sur le tachygraphe (question posée à l'insertion de la carte).</span></div></div>
+    <div class="check"><i>📶</i><div><b>Bluetooth activé sur le tachygraphe</b><span>Dans le menu du tachygraphe, rubrique Bluetooth ou ITS.</span></div></div>
+    <div class="check"><i>📱</i><div><b>Tachygraphe appairé au téléphone</b><span>Réglages du téléphone › Bluetooth › choisis ton tachygraphe. À faire une seule fois.</span></div></div>
+    <div class="notice" id="unsupported" hidden>Ton navigateur ne gère pas la connexion Bluetooth au tachygraphe. Ouvre ROUTIA dans <strong>Chrome sur Android</strong> (à jour) ou depuis l'appli du Play Store.</div>
+    <button class="btn" id="btnConnect">Connecter mon tachygraphe</button>
+    <button class="link" id="btnDemo">Essayer avec un tachygraphe de démonstration</button>
+  </section>
 
-<div class="card">
+  <!-- 2. Connexion en cours -->
+  <section class="card center" id="vConnecting" hidden>
+    <div class="spinner"></div>
+    <div class="status" style="justify-content:center"><span id="connText">Connexion au tachygraphe…</span></div>
+    <p class="muted" style="margin-top:8px">Garde le téléphone près du tachygraphe (moins de 10 m).</p>
+    <button class="btn sec" id="btnCancel" style="margin-top:16px">Annuler</button>
+  </section>
+
+  <!-- 3. Code PIN -->
+  <section class="card" id="vPin" hidden>
+    <div class="label">Code PIN du tachygraphe</div>
+    <div class="tachy-screen" id="demoScreen" hidden><small>ÉCRAN DU TACHYGRAPHE (DÉMO)</small>Code ITS : <span id="demoPin"></span></div>
+    <p class="muted" style="margin-bottom:12px">Le tachygraphe affiche un code à 4 chiffres. Tape-le ici pour autoriser ton téléphone. À faire une seule fois.</p>
+    <input class="pin" id="pin" inputmode="numeric" autocomplete="one-time-code" placeholder="····" aria-label="Code PIN">
+    <p class="warn" id="pinWarn">Attention : après 3 erreurs, le tachygraphe bloque ton téléphone pendant 30 secondes, puis de plus en plus longtemps.</p>
+    <button class="btn" id="btnPin">Valider le code</button>
+  </section>
+
+  <!-- Blocage temporaire -->
+  <section class="card center" id="vBlocked" hidden>
+    <div style="font-size:40px;margin-bottom:6px">⏳</div>
+    <div class="status" style="justify-content:center;color:var(--red)">Téléphone bloqué par le tachygraphe</div>
+    <p class="muted" style="margin-top:8px">Trop de codes faux. Tu pourras réessayer dans <strong id="banLeft">—</strong>.</p>
+    <button class="btn sec" id="btnRetry" style="margin-top:16px" disabled>Réessayer</button>
+  </section>
+
+  <!-- 4. Tableau de bord -->
+  <section id="vDash" hidden>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div class="status"><span class="dot ok"></span><span id="dashTitle">Connecté</span></div>
+        <button class="btn sec" id="btnDisconnect" style="width:auto;margin:0;padding:8px 12px;font-size:12px">Déconnecter</button>
+      </div>
+
+      <div id="times">
+        <div class="activity">
+          <div style="display:flex;align-items:center"><span class="a-ico" id="actIco">—</span><div><div class="a-lbl">Activité en cours</div><div class="a-val" id="actVal">—</div></div></div>
+          <div class="a-since" id="actSince"></div>
+        </div>
+        <div id="gauges"></div>
+        <div class="next" id="nextBox" hidden><i id="nextIco">☕</i><div><b id="nextTitle"></b><span id="nextSub"></span></div></div>
+      </div>
+
+      <div class="raw" id="rawBox" hidden>
+        <strong style="color:var(--text)">Données bien reçues du tachygraphe ✅</strong><br>
+        L'affichage de tes temps arrive dans la prochaine mise à jour. Copie le diagnostic (en bas de page) et envoie-le : il sert à finaliser la lecture de ton modèle.
+        <code id="rawHex"></code>
+      </div>
+      <div class="notice" id="consentBox" hidden>
+        <strong>Partage des données refusé sur le tachygraphe.</strong><br>
+        Tes temps de conduite sont des données personnelles : le tachygraphe ne les envoie que si tu as accepté le partage. Retire et remets ta carte conducteur, puis réponds « Oui » à la question du partage des données (ITS).
+      </div>
+
+      <div class="updated" id="updated"></div>
+      <div class="toggle"><span>Actualiser toutes les minutes</span><button class="sw on" id="swAuto" aria-label="Actualisation automatique"></button></div>
+      <button class="btn" id="btnRefresh">Actualiser maintenant</button>
+      <div class="btn-row">
+        <button class="btn sec" id="btnVehicle">🚛 Véhicule</button>
+        <button class="btn sec" id="btnEvents">⚠️ Événements</button>
+      </div>
+    </div>
+
+    <div class="card" id="extraCard" hidden>
+      <div class="label" id="extraTitle"></div>
+      <div id="extraBody"></div>
+    </div>
+  </section>
+
+  <!-- Explications -->
+  <div class="label" style="margin:22px 4px 10px">Bon à savoir</div>
   <details>
-    <summary>Réglages avancés (pour le test)</summary>
-    <p class="hint">Le règlement se contredit sur quelques points. Ces réglages permettent d'essayer les deux lectures sans modifier le code.</p>
-    <div class="grid">
-      <label>LEN de la demande de données
-        <select id="optLenReq"><option value="table" selected>1 (tableau 3)</option><option value="strict">0 (texte)</option></select>
-      </label>
-      <label>Format des chiffres du PIN
-        <select id="optPinFmt"><option value="int" selected>Entiers 0–9</option><option value="ascii">ASCII '0'–'9'</option></select>
-      </label>
-      <label>TRTP hors demande de données
-        <select id="optTrtp"><option value="255" selected>FF</option><option value="0">00</option></select>
-      </label>
-      <label>Envoi automatique
-        <select id="optAuto"><option value="1" selected>Demander les temps dès la connexion</option><option value="0">Manuel</option></select>
-      </label>
+    <summary>Comment ça marche ?</summary>
+    <div class="d-body">
+      <p>Les tachygraphes intelligents ont une sortie Bluetooth officielle, prévue par le règlement européen (UE) 2016/799. ROUTIA s'y connecte directement : pas de boîtier, pas d'abonnement.</p>
+      <ol style="margin-top:8px">
+        <li>Ton téléphone se connecte au tachygraphe en Bluetooth.</li>
+        <li>Le tachygraphe demande un <strong>code PIN</strong> affiché sur son écran. Une fois validé, ton téléphone est reconnu.</li>
+        <li>ROUTIA lit tes temps et les affiche ici. Le tachygraphe reste maître : ROUTIA ne peut rien modifier.</li>
+      </ol>
     </div>
   </details>
+  <details>
+    <summary>Mon tachygraphe est-il compatible ?</summary>
+    <div class="d-body">
+      <p><strong>Compatibles :</strong> tachygraphes intelligents de 1re et 2e version (VDO DTCO 4.0, 4.1, 4.1a ; Stoneridge SE5000 Smart, Smart 2), équipés du Bluetooth.</p>
+      <p><strong>Pas compatibles :</strong> les anciens tachygraphes numériques (avant 2019) et les analogiques à disques.</p>
+      <p><strong>Téléphone :</strong> Android avec Chrome à jour. L'iPhone n'est pas encore pris en charge : Apple bloque ce type de Bluetooth.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Et mes données ?</summary>
+    <div class="d-body">
+      <p>Tes temps restent <strong>sur ton téléphone</strong>. ROUTIA ne les envoie à personne, ni à ton employeur, ni à nos serveurs.</p>
+      <p>C'est toi qui décides : sans ton accord sur le tachygraphe, il n'envoie aucune donnée personnelle. Tu peux retirer ton accord à tout moment depuis son menu.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Ça ne marche pas ?</summary>
+    <div class="d-body">
+      <ul>
+        <li><strong>Le tachygraphe n'apparaît pas dans la liste :</strong> appaire-le d'abord dans les réglages Bluetooth du téléphone, et vérifie que le Bluetooth est activé dans le menu du tachygraphe.</li>
+        <li><strong>Code PIN refusé :</strong> recopie bien le code affiché ; il peut changer. Après 3 erreurs, attends la fin du blocage.</li>
+        <li><strong>Temps non affichés :</strong> accepte le partage des données à l'insertion de ta carte.</li>
+        <li><strong>Plus de 24 h sans connexion :</strong> le tachygraphe oublie le téléphone, le code PIN sera redemandé. C'est normal.</li>
+      </ul>
+    </div>
+  </details>
+  <details id="diag">
+    <summary>Diagnostic</summary>
+    <div class="d-body">
+      <p>Journal technique des échanges avec le tachygraphe. En cas de problème, copie-le et envoie-le au support ROUTIA.</p>
+      <div id="log"></div>
+      <div class="btn-row">
+        <button class="btn sec" id="btnCopy">Copier</button>
+        <button class="btn sec" id="btnClear">Effacer</button>
+      </div>
+      <div class="grid">
+        <label>Longueur demande de données<select id="optLenReq"><option value="table" selected>1 (tableau 3)</option><option value="strict">0 (texte)</option></select></label>
+        <label>Chiffres du PIN<select id="optPinFmt"><option value="int" selected>Entiers 0–9</option><option value="ascii">ASCII</option></select></label>
+        <label>Paramètre TRTP hors données<select id="optTrtp"><option value="255" selected>FF</option><option value="0">00</option></select></label>
+        <label>Démo : partage des données<select id="optDemoConsent"><option value="1" selected>Accepté</option><option value="0">Refusé</option></select></label>
+      </div>
+    </div>
+  </details>
+
+  <p class="foot">ROUTIA t'aide à suivre tes temps, mais ne remplace pas le tachygraphe. En cas de contrôle, seul le tachygraphe fait foi.</p>
 </div>
 
 <script>
-/* ===== Interface ITS du tachygraphe — Règlement (UE) 2016/799, annexe 1C, appendice 13 =====
-   Transport : Bluetooth classique, profil SPP (RFCOMM), via l'API Web Serial (Chrome Android / ordinateur).
-   Trame : TGT SRC LEN SID TRTP CC CM DATA CS  — big endian, CS = somme des octets précédents mod 256.
-   Le tachygraphe a toujours l'ID 0xEE ; l'appli commence avec 0xA0 puis utilise l'ID attribué (SID 02). */
-
+/* =====================================================================
+   ROUTIA — connexion au tachygraphe (interface ITS)
+   Règlement (UE) 2016/799, annexe IC, appendice 13.
+   Bluetooth classique, profil SPP (RFCOMM), via l'API Web Serial.
+   Trame : TGT SRC LEN SID TRTP CC CM DATA… CS (big endian, CS = somme mod 256)
+   ===================================================================== */
+'use strict';
 const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
 const VU_ID = 0xEE, NEW_ID = 0xA0, NO_SEG = 0xFF;
-const SID = {
-  RequestPIN:0x01, SendITSID:0x02, SendPIN:0x03, PairingResult:0x04, SendPUC:0x05,
-  BanLiftingResult:0x06, RequestRejected:0x07, RequestData:0x08, RequestAccepted:0x09,
-  DataUnavailable:0x0A, NegativeAnswer:0x0B
-};
-const SID_NAME = Object.fromEntries(Object.entries(SID).map(([k,v])=>[v,k]));
+const SID = { RequestPIN:1, SendITSID:2, SendPIN:3, PairingResult:4, SendPUC:5, BanLiftingResult:6,
+  RequestRejected:7, RequestData:8, RequestAccepted:9, DataUnavailable:0x0A, NegativeAnswer:0x0B };
+const SID_NAME = Object.fromEntries(Object.entries(SID).map(([k,v]) => [v,k]));
 const TRTP = { standardTachData:1, personalTachData:2, gnssData:3, standardEventData:4, personalEventData:5, standardFaultData:6, manufacturerData:7 };
-const TRTP_NAME = Object.fromEntries(Object.entries(TRTP).map(([k,v])=>[v,k]));
-const NEG = { 0x10:'Refus général', 0x11:'Service non supporté', 0x12:'Sous-fonction non supportée',
-  0x13:'Longueur de message incorrecte', 0x22:'Séquence incorrecte', 0x31:'Hors limites', 0x33:'Hors limites',
-  0x78:'Réponse en attente (tachygraphe occupé)', 0xFB:'ITSID incorrect / introuvable', 0xFC:'ITSID incorrect / introuvable' };
+const TRTP_NAME = Object.fromEntries(Object.entries(TRTP).map(([k,v]) => [v,k]));
+const NEG = { 0x10:'Refus général', 0x11:'Service non supporté', 0x12:'Demande non supportée', 0x13:'Longueur incorrecte',
+  0x22:'Séquence incorrecte', 0x31:'Hors limites', 0x33:'Hors limites', 0x78:'Tachygraphe occupé', 0xFB:'Identifiant inconnu', 0xFC:'Identifiant inconnu' };
 
+/* ---------- Protocole (fonctions pures, testables) ---------- */
+const Proto = {
+  checksum: bytes => bytes.reduce((s,b) => (s + b) & 0xFF, 0),
+  frame(tgt, src, sid, trtp, data = [], len = null, cc = NO_SEG, cm = NO_SEG){
+    const body = [tgt, src, len ?? data.length, sid, trtp, cc, cm, ...data];
+    return Uint8Array.from([...body, Proto.checksum(body)]);
+  },
+  /* Découpe un flux d'octets en trames. Le texte officiel est ambigu sur LEN :
+     on accepte les deux lectures et on garde celle dont la somme de contrôle est juste. */
+  parse(buf, expect = {}){
+    const frames = []; let dropped = 0;
+    while (buf.length >= 8){
+      // En-tête impossible (mauvais émetteur / destinataire) : octet parasite, on se resynchronise.
+      if ((expect.src != null && buf[1] !== expect.src) || (expect.tgt != null && buf[0] !== expect.tgt)){ buf = buf.slice(1); dropped++; continue; }
+      const len = buf[2]; let ok = false;
+      for (const total of [len + 8, len + 7]){
+        if (buf.length < total) continue;
+        const f = buf.slice(0, total);
+        if (Proto.checksum(f.slice(0, -1)) === f[f.length - 1]){
+          frames.push({ tgt:f[0], src:f[1], len, sid:f[3], trtp:f[4], cc:f[5], cm:f[6], data:f.slice(7, -1), raw:f });
+          buf = buf.slice(total); ok = true; break;
+        }
+      }
+      if (!ok){ if (buf.length < len + 8) break; buf = buf.slice(1); dropped++; }
+    }
+    return { frames, rest: buf, dropped };
+  }
+};
+const hex = a => Array.from(a, b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+
+/* ---------- Transports ---------- */
+class SerialTransport {
+  async open(){
+    this.port = await navigator.serial.requestPort({ filters:[{ bluetoothServiceClassId: SPP_UUID }], allowedBluetoothServiceClassIds:[SPP_UUID] });
+    await this.port.open({ baudRate:115200 });   // ignoré en Bluetooth, obligatoire pour l'API
+    this.writer = this.port.writable.getWriter();
+    this.loop();
+  }
+  async loop(){
+    try{
+      while (this.port?.readable){
+        this.reader = this.port.readable.getReader();
+        for(;;){ const { value, done } = await this.reader.read(); if (done) break; this.onData?.(value); }
+        this.reader.releaseLock();
+      }
+    }catch(e){ this.onError?.(e); }
+    finally{ this.onClose?.(); }
+  }
+  async write(bytes){ await this.writer.write(bytes); }
+  async close(){
+    try{ this.writer?.releaseLock(); }catch{} try{ await this.reader?.cancel(); }catch{} try{ await this.port?.close(); }catch{}
+    this.port = null;
+  }
+}
+
+/* Tachygraphe simulé : applique les mêmes règles que l'appendice 13 (ID, PIN, liste noire, accord, segmentation). */
+class DemoTransport {
+  constructor(){ this.pin = String(1000 + Math.floor(Math.random()*9000)); this.ids = new Set(); this.white = new Set();
+    this.fails = 0; this.banUntil = 0; this.nextId = 0xB1; this.t0 = Date.now(); }
+  async open(){ await sleep(900); this.open_ = true; }
+  async close(){ this.open_ = false; this.onClose?.(); }
+  reply(f, delay = 250){ setTimeout(() => this.open_ && this.onData?.(f), delay); }
+  send(tgt, sid, trtp, data = [], cc, cm){ this.reply(Proto.frame(tgt, VU_ID, sid, trtp, data, null, cc, cm)); }
+  async write(bytes){
+    const { frames } = Proto.parse(Array.from(bytes), { tgt: VU_ID });
+    for (const f of frames){
+      let id = f.src;
+      if (Date.now() < this.banUntil && f.sid !== SID.SendPUC){
+        const s = Math.ceil((this.banUntil - Date.now())/1000); this.send(id, SID.RequestRejected, NO_SEG, [s >> 8, s & 255]); continue;
+      }
+      if (id === NEW_ID){ id = this.nextId++; this.ids.add(id); this.send(NEW_ID, SID.SendITSID, NO_SEG, [id]); }
+      if (f.sid === SID.SendPIN){
+        const ok = f.data.map(d => d >= 48 ? d - 48 : d).join('') === this.pin;
+        if (ok){ this.white.add(id); this.fails = 0; }
+        else { this.fails++; const ban = {3:30,6:300,9:3600,12:86400}[this.fails]; if (ban) this.banUntil = Date.now() + ban*1000; }
+        this.send(id, SID.PairingResult, NO_SEG, [ok ? 1 : 0]); continue;
+      }
+      if (f.sid === SID.RequestData){
+        if (!this.white.has(id)){ this.send(id, SID.RequestPIN, NO_SEG, []); this.onPinShown?.(this.pin); continue; }
+        const personal = [TRTP.personalTachData, TRTP.gnssData, TRTP.personalEventData].includes(f.trtp);
+        if (personal && document.getElementById('optDemoConsent').value === '0'){ this.send(id, SID.DataUnavailable, f.trtp, [0x11]); continue; }
+        const bytes = Array.from(new TextEncoder().encode('RTDM' + JSON.stringify(this.payload(f.trtp))));
+        const parts = []; for (let i = 0; i < bytes.length; i += 120) parts.push(bytes.slice(i, i + 120));
+        parts.forEach((p, i) => setTimeout(() => this.send(id, SID.RequestAccepted, f.trtp, p, parts.length > 1 ? i + 1 : NO_SEG, parts.length > 1 ? parts.length : NO_SEG), i * 120));
+        continue;
+      }
+      this.send(id, SID.NegativeAnswer, f.sid, [0x11]);
+    }
+  }
+  payload(trtp){
+    const m = Math.floor((Date.now() - this.t0) / 60000);       // minutes écoulées depuis la connexion
+    if (trtp === TRTP.personalTachData) return { activity:'drive', since: 167 + m, continuous: 167 + m, day: 372 + m, dayMax: 540, week: 1900 + m, fortnight: 3840 + m, ext: 1 };
+    if (trtp === TRTP.standardTachData) return { vin:'WDB9634031L987654', plate:'GH-482-KT', country:'F', calib:'2025-03-14', nextCalib:'2027-03-14', nextDownload:'2026-12-28', speedMax:90 };
+    if (trtp === TRTP.standardEventData) return { events:[{ type:'Interruption d\'alimentation', when:'28/11 06:12', dur:'4 min' }, { type:'Insertion de carte en conduite', when:'25/11 14:03', dur:'—' }] };
+    return {};
+  }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- Lecture des données ----------
+   Les données réelles suivent le format ASN.1 de l'annexe 3 de l'appendice 13.
+   Tant que ce format n'est pas validé sur un vrai tachygraphe, on les affiche en brut. */
+function decode(bytes){
+  const head = String.fromCharCode(...bytes.slice(0, 4));
+  if (head === 'RTDM'){ try{ return JSON.parse(new TextDecoder().decode(Uint8Array.from(bytes.slice(4)))); }catch{} }
+  return null;
+}
+
+/* ---------- Interface ---------- */
 const $ = id => document.getElementById(id);
-const hex = arr => Array.from(arr, b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+const S = { transport:null, demo:false, myId:NEW_ID, rx:[], seg:{}, paired:false, fails:0, autoTimer:null, banTimer:null, watchdog:null };
 
-let port = null, reader = null, writer = null, myId = NEW_ID, rxBuf = [], pendingTrtp = null;
-let paired = false, pinFails = 0, segments = {};
-
-/* ---------- Journal ---------- */
 function log(cls, msg){
-  const t = new Date().toLocaleTimeString('fr-FR');
-  const line = document.createElement('div');
-  line.className = cls; line.textContent = `${t}  ${msg}`;
-  $('log').appendChild(line); $('log').scrollTop = $('log').scrollHeight;
+  const d = document.createElement('div'); d.className = cls;
+  d.textContent = new Date().toLocaleTimeString('fr-FR') + '  ' + msg;
+  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
 }
-function setStatus(state, text){ $('dot').className = 'dot ' + state; $('statusText').textContent = text; }
-
-/* ---------- Trames ---------- */
-function checksum(bytes){ return bytes.reduce((s,b)=>(s+b)&0xFF, 0); }
-
-function buildFrame(sid, trtp, data = [], lenOverride = null){
-  const len = lenOverride ?? data.length;
-  const body = [VU_ID, myId, len, sid, trtp, NO_SEG, NO_SEG, ...data];
-  return Uint8Array.from([...body, checksum(body)]);
+function show(view){
+  ['vPrepare','vConnecting','vPin','vBlocked','vDash'].forEach(v => $(v).hidden = v !== view);
+  const step = { vPrepare:1, vConnecting:2, vPin:3, vBlocked:3, vDash:4 }[view];
+  document.querySelectorAll('.step').forEach(s => { const n = +s.dataset.s; s.className = 'step' + (n === step ? ' now' : n < step ? ' done' : ''); });
+  $('hero').classList.toggle('live', view === 'vDash');
 }
+const fmt = min => { min = Math.max(0, Math.round(min)); return Math.floor(min/60) + 'h' + String(min % 60).padStart(2,'0'); };
 
-async function send(sid, trtp, data = [], lenOverride = null){
-  if(!writer) return;
-  const f = buildFrame(sid, trtp, data, lenOverride);
-  log('tx', `→ ${SID_NAME[sid]}${sid===SID.RequestData ? ' ('+TRTP_NAME[trtp]+')' : ''}  [${hex(f)}]`);
-  await writer.write(f);
+async function send(sid, trtp, data = [], len = null){
+  const f = Proto.frame(VU_ID, S.myId, sid, trtp, data, len);
+  log('tx', '→ ' + SID_NAME[sid] + (sid === SID.RequestData ? ' (' + TRTP_NAME[trtp] + ')' : '') + '  [' + hex(f) + ']');
+  await S.transport.write(f);
 }
+const requestData = trtp => send(SID.RequestData, trtp, [], $('optLenReq').value === 'table' ? 1 : 0);
 
-/* Découpe le flux reçu en trames. La règle de calcul de LEN est ambiguë dans le texte :
-   on essaie les deux longueurs possibles et on garde celle dont la somme de contrôle est juste. */
-function extractFrames(){
-  const frames = [];
-  while(rxBuf.length >= 8){
-    const len = rxBuf[2];
-    let found = false;
-    for(const total of [len + 8, len + 7]){
-      if(rxBuf.length < total) continue;
-      const fr = rxBuf.slice(0, total);
-      if(checksum(fr.slice(0,-1)) === fr[fr.length-1]){
-        frames.push({ raw: fr, total, dataStart: 7 });
-        rxBuf = rxBuf.slice(total); found = true; break;
-      }
-    }
-    if(!found){
-      if(rxBuf.length < len + 8) break;               // trame incomplète : on attend la suite
-      log('er', `Octet ignoré (somme de contrôle invalide) : ${hex([rxBuf[0]])}`);
-      rxBuf.shift();                                  // resynchronisation
-    }
-  }
-  return frames;
-}
-
-/* ---------- Traitement des messages du tachygraphe ---------- */
-async function handleFrame({ raw, dataStart }){
-  const [tgt, src, len, sid, trtp, cc, cm] = raw;
-  const data = raw.slice(dataStart, raw.length - 1);
-  log('rx', `← ${SID_NAME[sid] || 'SID '+sid.toString(16)}  [${hex(raw)}]`);
-
-  switch(sid){
-    case SID.SendITSID:
-      if(data.length){ myId = data[0]; log('in', `ID attribué par le tachygraphe : ${myId.toString(16).toUpperCase()}`); }
-      break;
-
-    case SID.RequestPIN:
-      setStatus('wait', 'Code PIN demandé');
-      $('pinCard').hidden = false; $('pin').focus();
-      break;
-
-    case SID.PairingResult: {
-      const ok = data[0] === 0x01 || data[0] === 0xFF;
-      if(ok){
-        paired = true; pinFails = 0; $('pinCard').hidden = true;
-        setStatus('ok', 'Connecté et autorisé');
-        enableData(true);
-        if($('optAuto').value === '1') requestData(TRTP.personalTachData);
-      } else {
-        pinFails++;
-        setStatus('err', `PIN refusé (${pinFails} erreur${pinFails>1?'s':''})`);
-        $('pinHint').textContent = pinFails >= 2
-          ? 'Encore une erreur et le tachygraphe bloque le téléphone. Vérifie bien le code affiché.'
-          : 'PIN incorrect. Vérifie le code affiché sur le tachygraphe.';
-      }
-      break;
-    }
-
-    case SID.RequestRejected:
-      setStatus('err', 'Téléphone bloqué temporairement par le tachygraphe');
-      log('er', `Blocage en cours. Durée restante (format brut) : ${hex(data)}`);
-      break;
-
-    case SID.RequestAccepted:
-      if(cc !== NO_SEG && cm !== NO_SEG){
-        (segments[trtp] ||= []).push(...data);
-        log('in', `Partie ${cc}/${cm} reçue`);
-        if(cc < cm) return;
-        showData(trtp, segments[trtp]); delete segments[trtp];
-      } else showData(trtp, data);
-      if(!paired){ paired = true; setStatus('ok', 'Connecté et autorisé'); enableData(true); }
-      break;
-
-    case SID.DataUnavailable: {
-      const code = data[0];
-      const msg = code === 0x11 ? 'Données personnelles non partagées : le chauffeur doit accepter le partage sur le tachygraphe.'
-                : 'Aucune donnée disponible pour le moment.';
-      $('result').textContent = msg; log('er', msg);
-      break;
-    }
-
-    case SID.NegativeAnswer:
-      log('er', `Refus (${SID_NAME[trtp] || trtp}) : ${NEG[data[0]] || 'code '+hex([data[0]])}`);
-      break;
-
-    case SID.BanLiftingResult:
-      log('in', data[0] ? 'Déblocage accepté' : 'Code de déblocage refusé');
-      break;
-  }
-}
-
-function showData(trtp, bytes){
-  $('result').textContent = `${TRTP_NAME[trtp] || 'type '+trtp} — ${bytes.length} octets reçus\n${hex(bytes)}`;
-  log('in', `Données ${TRTP_NAME[trtp]} : ${bytes.length} octets`);
-}
-
-/* ---------- Actions ---------- */
-async function requestData(type){
-  pendingTrtp = type;
-  const lenOverride = $('optLenReq').value === 'table' ? 1 : 0;
-  await send(SID.RequestData, type, [], lenOverride);
-}
-
-async function sendPin(){
-  const pin = $('pin').value.trim();
-  if(!/^\d{4}$/.test(pin)){ $('pinHint').textContent = 'Le code doit faire 4 chiffres.'; return; }
-  if(pinFails >= 2 && !confirm('Dernier essai avant blocage. Envoyer ce code ?')) return;
-  const digits = [...pin].map(d => $('optPinFmt').value === 'ascii' ? d.charCodeAt(0) : Number(d));
-  await send(SID.SendPIN, Number($('optTrtp').value), digits);
-  $('pin').value = '';
-}
-
-function enableData(on){ ['btnPersonal','btnStandard','btnEvents'].forEach(id => $(id).disabled = !on); }
-
-async function readLoop(){
+async function connect(demo){
+  S.demo = demo; S.myId = NEW_ID; S.rx = []; S.seg = {}; S.paired = false;
+  S.transport = demo ? new DemoTransport() : new SerialTransport();
+  S.transport.onData = v => onBytes(v);
+  S.transport.onClose = () => { if (S.transport) reset('Connexion perdue'); };
+  S.transport.onError = e => log('er', 'Lecture interrompue : ' + e.message);
+  S.transport.onPinShown = pin => { $('demoPin').textContent = pin; };
+  show('vConnecting'); $('connText').textContent = demo ? 'Connexion au tachygraphe de démo…' : 'Connexion au tachygraphe…';
   try{
-    while(port?.readable){
-      reader = port.readable.getReader();
-      while(true){
-        const { value, done } = await reader.read();
-        if(done) break;
-        rxBuf.push(...value);
-        for(const fr of extractFrames()) await handleFrame(fr);
-      }
-      reader.releaseLock();
-    }
-  }catch(e){ log('er', 'Lecture interrompue : ' + e.message); }
-  finally{ cleanup('Connexion perdue'); }
-}
-
-async function connect(){
-  try{
-    port = await navigator.serial.requestPort({
-      filters: [{ bluetoothServiceClassId: SPP_UUID }],
-      allowedBluetoothServiceClassIds: [SPP_UUID]
-    });
-    setStatus('wait', 'Connexion…');
-    await port.open({ baudRate: 115200 });   // ignoré en Bluetooth, mais obligatoire pour l'API
-    writer = port.writable.getWriter();
-    myId = NEW_ID; rxBuf = []; paired = false; segments = {};
-    log('in', 'Port Bluetooth ouvert');
-    $('btnConnect').disabled = true; $('btnDisconnect').disabled = false;
-    setStatus('wait', 'Connecté, en attente du tachygraphe');
-    readLoop();
-    // Première demande : le tachygraphe répond par un ID, un PIN ou les données si le téléphone est déjà autorisé.
+    await S.transport.open();
+    log('in', demo ? 'Tachygraphe de démonstration connecté' : 'Port Bluetooth ouvert');
+    $('connText').textContent = 'En attente de réponse…';
+    clearTimeout(S.watchdog);
+    S.watchdog = setTimeout(() => { if (!S.paired && $('vConnecting').hidden === false) reset('Le tachygraphe ne répond pas. Vérifie que son Bluetooth est activé.', true); }, 10000);
     await requestData(TRTP.personalTachData);
   }catch(e){
-    if(e.name !== 'NotFoundError') log('er', 'Connexion impossible : ' + e.message);
-    cleanup(e.name === 'NotFoundError' ? 'Aucun appareil choisi' : 'Échec de connexion', e.name !== 'NotFoundError');
+    const cancelled = e.name === 'NotFoundError';
+    if (!cancelled) log('er', 'Connexion impossible : ' + e.message);
+    reset(cancelled ? null : 'Connexion impossible. Vérifie que le tachygraphe est appairé au téléphone.', !cancelled);
   }
 }
 
-async function cleanup(text, isErr = false){
-  try{ writer?.releaseLock(); }catch{}
-  try{ await reader?.cancel(); }catch{}
-  try{ await port?.close(); }catch{}
-  port = reader = writer = null; paired = false;
-  enableData(false); $('pinCard').hidden = true;
-  $('btnConnect').disabled = false; $('btnDisconnect').disabled = true;
-  setStatus(isErr ? 'err' : '', text || 'Non connecté');
+function onBytes(v){
+  S.rx.push(...v);
+  const { frames, rest, dropped } = Proto.parse(S.rx, { src: VU_ID }); S.rx = rest;
+  if (dropped) log('er', dropped + ' octet(s) ignoré(s) (somme de contrôle)');
+  frames.forEach(handle);
+}
+
+function handle(f){
+  clearTimeout(S.watchdog);
+  log('rx', '← ' + (SID_NAME[f.sid] || 'SID ' + f.sid) + '  [' + hex(f.raw) + ']');
+  switch (f.sid){
+    case SID.SendITSID: S.myId = f.data[0]; log('in', 'Identifiant attribué : ' + hex([S.myId])); break;
+    case SID.RequestPIN:
+      show('vPin'); $('demoScreen').hidden = !S.demo; setTimeout(() => $('pin').focus(), 50); break;
+    case SID.PairingResult:
+      if (f.data[0]){ S.paired = true; S.fails = 0; log('in', 'Téléphone autorisé'); openDash(); requestData(TRTP.personalTachData); }
+      else {
+        S.fails++; $('pin').value = '';
+        $('pinWarn').className = 'warn hot';
+        $('pinWarn').textContent = S.fails % 3 === 2 ? 'Code faux. Encore une erreur et le tachygraphe bloque ton téléphone.' : 'Code faux. Vérifie le code affiché sur le tachygraphe.';
+        if (S.fails % 3 === 0) requestData(TRTP.personalTachData);   // le tachygraphe renvoie la durée du blocage
+      }
+      break;
+    case SID.RequestRejected: {
+      const secs = f.data.length === 2 ? (f.data[0] << 8) | f.data[1] : 30;
+      blocked(secs); break;
+    }
+    case SID.RequestAccepted:
+      if (f.cc !== NO_SEG && f.cm !== NO_SEG){
+        (S.seg[f.trtp] ||= []).push(...f.data); if (f.cc < f.cm) return;
+        const all = S.seg[f.trtp]; delete S.seg[f.trtp]; onData(f.trtp, all);
+      } else onData(f.trtp, f.data);
+      break;
+    case SID.DataUnavailable:
+      if (!S.paired){ S.paired = true; openDash(); }
+      if (f.data[0] === 0x11){ $('consentBox').hidden = false; $('times').hidden = true; $('rawBox').hidden = true; }
+      else log('er', 'Aucune donnée disponible pour le moment');
+      stamp(); break;
+    case SID.NegativeAnswer: log('er', 'Refus : ' + (NEG[f.data[0]] || hex([f.data[0]]))); break;
+  }
+}
+
+function openDash(){
+  show('vDash'); $('dashTitle').textContent = S.demo ? 'Connecté · démo' : 'Connecté';
+  setAuto($('swAuto').classList.contains('on'));
+}
+
+function onData(trtp, bytes){
+  if (!S.paired){ S.paired = true; openDash(); }
+  log('in', TRTP_NAME[trtp] + ' : ' + bytes.length + ' octets');
+  const d = decode(bytes);
+  if (trtp === TRTP.personalTachData){
+    $('consentBox').hidden = true;
+    if (d){ renderTimes(d); $('times').hidden = false; $('rawBox').hidden = true; }
+    else { $('times').hidden = true; $('rawBox').hidden = false; $('rawHex').textContent = hex(bytes); }
+    stamp();
+  } else if (trtp === TRTP.standardTachData) renderVehicle(d, bytes);
+  else if (trtp === TRTP.standardEventData) renderEvents(d, bytes);
+}
+
+const ACT = { drive:['🚛','Conduite'], work:['⚒️','Travail'], dispo:['⏳','Disponibilité'], rest:['😴','Repos'] };
+function renderTimes(d){
+  const [ico, lbl] = ACT[d.activity] || ['•', d.activity];
+  $('actIco').textContent = ico; $('actVal').textContent = lbl; $('actSince').textContent = 'depuis ' + fmt(d.since);
+  const g = [
+    ['Conduite continue', d.continuous, 270, 'avant la pause obligatoire de 45 min'],
+    ['Conduite du jour', d.day, d.dayMax, d.dayMax > 540 ? 'journée de 10 h (' + (2 - (d.ext||0)) + ' restante cette semaine)' : 'journée de 9 h'],
+    ['Conduite de la semaine', d.week, 3360, 'maximum 56 h'],
+    ['Sur deux semaines', d.fortnight, 5400, 'maximum 90 h']
+  ];
+  $('gauges').innerHTML = g.map(([n, v, max, sub]) => {
+    const p = Math.min(100, v / max * 100), c = p >= 95 ? 'var(--red)' : p >= 80 ? 'var(--amber)' : 'var(--green)';
+    return `<div class="gauge"><div class="g-top"><span class="g-name">${n}</span><span class="g-val" style="color:${c}">${fmt(v)} <small>/ ${fmt(max)}</small></span></div>
+      <div class="bar"><i style="width:${p}%;background:${c}"></i></div><div class="g-left">Reste ${fmt(max - v)} · ${sub}</div></div>`;
+  }).join('');
+  const left = Math.min(270 - d.continuous, d.dayMax - d.day);
+  $('nextBox').hidden = false;
+  if (left <= 0){ $('nextIco').textContent = '🛑'; $('nextTitle').textContent = 'Arrête-toi maintenant'; $('nextSub').textContent = 'Limite de conduite atteinte.'; }
+  else if (270 - d.continuous <= d.dayMax - d.day){ $('nextIco').textContent = '☕'; $('nextTitle').textContent = 'Pause de 45 min dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left) + ' (ou 15 + 30 min)'; }
+  else { $('nextIco').textContent = '🛏️'; $('nextTitle').textContent = 'Fin de conduite du jour dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left); }
+}
+const clock = min => { const t = new Date(Date.now() + min*60000); return t.getHours() + 'h' + String(t.getMinutes()).padStart(2,'0'); };
+function stamp(){ $('updated').textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }); }
+
+function extra(title, html){ $('extraCard').hidden = false; $('extraTitle').textContent = title; $('extraBody').innerHTML = html; $('extraCard').scrollIntoView({ behavior:'smooth', block:'nearest' }); }
+function rawHtml(bytes){ return `<div class="raw" style="margin-top:0">Données reçues, affichage détaillé dans la prochaine mise à jour.<code>${hex(bytes)}</code></div>`; }
+function renderVehicle(d, bytes){
+  if (!d) return extra('Véhicule', rawHtml(bytes));
+  extra('Véhicule', [['Immatriculation', d.plate + ' (' + d.country + ')'], ['N° de série (VIN)', d.vin], ['Dernier étalonnage', d.calib],
+    ['Prochain étalonnage', d.nextCalib], ['Prochain téléchargement', d.nextDownload], ['Vitesse limitée à', d.speedMax + ' km/h']]
+    .map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join(''));
+}
+function renderEvents(d, bytes){
+  if (!d) return extra('Événements', rawHtml(bytes));
+  extra('Événements', d.events.length ? d.events.map(e => `<div class="kv"><span>${e.when} · ${e.dur}</span><b style="text-align:right;max-width:60%">${e.type}</b></div>`).join('') : '<p class="muted">Aucun événement enregistré.</p>');
+}
+
+function blocked(secs){
+  show('vBlocked'); $('btnRetry').disabled = true; clearInterval(S.banTimer);
+  const end = Date.now() + secs*1000;
+  const tick = () => { const s = Math.max(0, Math.ceil((end - Date.now())/1000));
+    $('banLeft').textContent = s >= 3600 ? fmt(s/60) : s >= 60 ? Math.ceil(s/60) + ' min' : s + ' s';
+    if (!s){ clearInterval(S.banTimer); $('btnRetry').disabled = false; $('banLeft').textContent = 'maintenant'; } };
+  tick(); S.banTimer = setInterval(tick, 1000);
+}
+
+function setAuto(on){
+  $('swAuto').classList.toggle('on', on); clearInterval(S.autoTimer);
+  if (on && S.paired) S.autoTimer = setInterval(() => requestData(TRTP.personalTachData), 60000);
+}
+
+async function reset(msg, isErr){
+  const t = S.transport; S.transport = null;
+  clearInterval(S.autoTimer); clearInterval(S.banTimer); clearTimeout(S.watchdog);
+  if (t) await t.close();
+  S.paired = false; $('extraCard').hidden = true; $('consentBox').hidden = true; $('times').hidden = false; $('rawBox').hidden = true;
+  $('pinWarn').className = 'warn'; $('pinWarn').textContent = 'Attention : après 3 erreurs, le tachygraphe bloque ton téléphone pendant 30 secondes, puis de plus en plus longtemps.';
+  show('vPrepare');
+  if (msg){ log(isErr ? 'er' : 'in', msg); if (isErr){ const n = $('unsupported'); n.hidden = false; n.textContent = msg; } }
 }
 
 /* ---------- Démarrage ---------- */
-if(!('serial' in navigator)){
-  $('unsupported').hidden = false; $('btnConnect').disabled = true;
-  setStatus('err', 'Bluetooth série indisponible sur ce navigateur');
-}
-$('btnConnect').onclick = connect;
-$('btnDisconnect').onclick = () => cleanup('Déconnecté');
-$('btnPin').onclick = sendPin;
-$('pin').addEventListener('keydown', e => { if(e.key === 'Enter') sendPin(); });
-$('btnPersonal').onclick = () => requestData(TRTP.personalTachData);
-$('btnStandard').onclick = () => requestData(TRTP.standardTachData);
+const hasSerial = 'serial' in navigator;
+if (!hasSerial){ $('unsupported').hidden = false; $('btnConnect').disabled = true; }
+show('vPrepare');
+$('btnConnect').onclick = () => { $('unsupported').hidden = hasSerial; connect(false); };
+$('btnDemo').onclick = () => { $('unsupported').hidden = hasSerial; connect(true); };
+$('btnCancel').onclick = () => reset('Connexion annulée');
+$('btnDisconnect').onclick = () => reset('Déconnecté');
+$('btnRetry').onclick = () => { show('vConnecting'); requestData(TRTP.personalTachData); };
+$('btnRefresh').onclick = () => requestData(TRTP.personalTachData);
+$('btnVehicle').onclick = () => requestData(TRTP.standardTachData);
 $('btnEvents').onclick = () => requestData(TRTP.standardEventData);
-$('btnClear').onclick = () => { $('log').textContent = ''; };
-$('btnCopy').onclick = async () => {
-  const txt = $('log').innerText;
-  try{ await navigator.clipboard.writeText(txt); log('in','Journal copié'); }
-  catch{ log('er','Copie impossible : sélectionne le texte à la main'); }
+$('swAuto').onclick = () => setAuto(!$('swAuto').classList.contains('on'));
+$('pin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnPin').click(); });
+$('btnPin').onclick = async () => {
+  const p = $('pin').value;
+  if (!/^\d{4}$/.test(p)){ $('pinWarn').className = 'warn hot'; $('pinWarn').textContent = 'Le code fait 4 chiffres.'; return; }
+  if (S.fails % 3 === 2 && !confirm('Dernier essai avant blocage. Envoyer ce code ?')) return;
+  await send(SID.SendPIN, +$('optTrtp').value, [...p].map(c => $('optPinFmt').value === 'ascii' ? c.charCodeAt(0) : +c));
 };
+$('btnCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('log').innerText); log('in', 'Journal copié'); }catch{ log('er', 'Copie impossible'); } };
+$('btnClear').onclick = () => { $('log').textContent = ''; };
+if (new URLSearchParams(location.search).has('demo')) connect(true);
+window.ROUTIA_TACHY = { Proto, DemoTransport, S };   // pour les tests
 </script>
 </body>
 </html>
