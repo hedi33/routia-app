@@ -167,17 +167,17 @@
   <div class="steps" id="steps">
     <div class="step" data-s="1"><b>1</b><span>Préparer</span></div>
     <div class="step" data-s="2"><b>2</b><span>Connecter</span></div>
-    <div class="step" data-s="3"><b>3</b><span>Code PIN</span></div>
+    <div class="step" data-s="3"><b>3</b><span>Sécurité</span></div>
     <div class="step" data-s="4"><b>4</b><span>Mes temps</span></div>
   </div>
 
   <!-- 1. Préparation -->
   <section class="card" id="vPrepare">
     <div class="label">Avant de commencer</div>
-    <div class="check"><i>🚛</i><div><b>Un tachygraphe intelligent</b><span>VDO DTCO 4.0 / 4.1 ou Stoneridge SE5000 Smart. Les camions immatriculés depuis mi-2019 en sont équipés.</span></div></div>
-    <div class="check"><i>💳</i><div><b>Ta carte conducteur insérée</b><span>Et le partage des données accepté sur le tachygraphe (question posée à l'insertion de la carte).</span></div></div>
-    <div class="check"><i>📶</i><div><b>Bluetooth activé sur le tachygraphe</b><span>Dans le menu du tachygraphe, rubrique Bluetooth ou ITS.</span></div></div>
-    <div class="check"><i>📱</i><div><b>Tachygraphe appairé au téléphone</b><span>Réglages du téléphone › Bluetooth › choisis ton tachygraphe. À faire une seule fois.</span></div></div>
+    <div class="check"><i>🚛</i><div><b>Un tachygraphe intelligent récent</b><span>VDO DTCO 4.1 (logo Bluetooth sur l'écran) ou Stoneridge SE5000 Smart 2. Les camions neufs depuis fin 2023 en sont équipés.</span></div></div>
+    <div class="check"><i>💳</i><div><b>Ta carte conducteur insérée</b><span>Et le partage des données (ITS) accepté sur le tachygraphe. Sans carte, le tachy ne répond pas.</span></div></div>
+    <div class="check"><i>🔗</i><div><b>Tachygraphe appairé au téléphone</b><span>Sur le tachy : menu Bluetooth › Appairage. Puis sur le téléphone : Réglages › Bluetooth › choisis « DTCO-… » et confirme le code à 6 chiffres (le même sur les deux écrans). À faire une seule fois.</span></div></div>
+    <div class="check"><i>📵</i><div><b>Pas d'autre appli connectée au tachy</b><span>Ferme VDO Fleet ou une autre appli tachygraphe pendant la connexion.</span></div></div>
     <div class="notice" id="unsupported" hidden>Ton navigateur ne gère pas la connexion Bluetooth au tachygraphe. Ouvre ROUTIA dans <strong>Chrome sur Android</strong> (à jour) ou depuis l'appli du Play Store.</div>
     <button class="btn" id="btnConnect">Connecter mon tachygraphe</button>
     <button class="link" id="btnDemo">Essayer avec un tachygraphe de démonstration</button>
@@ -187,11 +187,11 @@
   <!-- Recherche élargie -->
   <section class="card" id="vWide" hidden>
     <div class="label">Recherche élargie</div>
-    <p class="muted">Certains tachygraphes utilisent un Bluetooth « maison » que le téléphone ne montre pas dans la recherche normale. Essaie ces deux recherches, l'une après l'autre.</p>
-    <button class="btn" id="btnWideClassic">🔎 Recherche élargie</button>
-    <p class="warn">Choisis ton tachygraphe s'il apparaît. ROUTIA essaiera de s'y connecter.</p>
-    <button class="btn sec" id="btnWideBle" style="margin-top:12px">📡 Recherche Bluetooth basse consommation</button>
-    <p class="warn">Montre tous les appareils Bluetooth autour de toi. Choisis ton tachygraphe : ROUTIA note ce qu'il trouve pour l'équipe.</p>
+    <p class="muted">Vérifie d'abord que ta carte est insérée et que le tachy est bien appairé (code à 6 chiffres). Ensuite, essaie ces recherches.</p>
+    <button class="btn" id="btnWideBle">📡 Voir tous les appareils Bluetooth</button>
+    <p class="warn">Choisis ton tachygraphe (souvent « DTCO- » suivi de l'immatriculation). ROUTIA essaiera de s'y connecter.</p>
+    <button class="btn sec" id="btnWideClassic" style="margin-top:12px">🔎 Tachygraphe plus ancien (DTCO 4.0, SE5000 Smart)</button>
+    <p class="warn">Pour les premiers tachygraphes intelligents (2019-2023), qui utilisent un autre Bluetooth.</p>
     <div class="raw" id="wideResult" hidden></div>
     <div class="check" style="margin-top:6px"><i>💡</i><div><b>Tachygraphe DTCO 4.0 ?</b><span>Il n'a pas de Bluetooth intégré : il faut un boîtier « DTCO SmartLink » branché à l'avant. Le DTCO 4.1 et le SE5000 Smart l'ont d'origine.</span></div></div>
     <div class="btn-row">
@@ -276,7 +276,7 @@
       <p>Les tachygraphes intelligents ont une sortie Bluetooth officielle, prévue par le règlement européen (UE) 2016/799. ROUTIA s'y connecte directement : pas de boîtier, pas d'abonnement.</p>
       <ol style="margin-top:8px">
         <li>Ton téléphone se connecte au tachygraphe en Bluetooth.</li>
-        <li>Le tachygraphe demande un <strong>code PIN</strong> affiché sur son écran. Une fois validé, ton téléphone est reconnu.</li>
+        <li>La première fois, tu appaires le téléphone avec un <strong>code à 6 chiffres</strong> affiché sur les deux écrans. Ensuite, il est reconnu tout seul.</li>
         <li>ROUTIA lit tes temps et les affiche ici. Le tachygraphe reste maître : ROUTIA ne peut rien modifier.</li>
       </ol>
     </div>
@@ -284,9 +284,9 @@
   <details>
     <summary>Mon tachygraphe est-il compatible ?</summary>
     <div class="d-body">
-      <p><strong>Compatibles :</strong> tachygraphes intelligents de 1re et 2e version (VDO DTCO 4.0, 4.1, 4.1a ; Stoneridge SE5000 Smart, Smart 2), équipés du Bluetooth.</p>
+      <p><strong>Compatibles :</strong> tachygraphes intelligents version 2 (VDO DTCO 4.1, 4.1a, 4.1b ; Stoneridge SE5000 Smart 2), qui ont le Bluetooth d'origine. Les premiers tachygraphes intelligents (DTCO 4.0, SE5000 Smart) ne marchent que s'ils ont un module Bluetooth.</p>
       <p><strong>Pas compatibles :</strong> les anciens tachygraphes numériques (avant 2019) et les analogiques à disques.</p>
-      <p><strong>Téléphone :</strong> Android avec Chrome à jour. L'iPhone n'est pas encore pris en charge : Apple bloque ce type de Bluetooth.</p>
+      <p><strong>Téléphone :</strong> Android avec Chrome à jour. L'iPhone arrivera plus tard.</p>
     </div>
   </details>
   <details>
@@ -301,6 +301,8 @@
     <div class="d-body">
       <ul>
         <li><strong>Le tachygraphe n'apparaît pas dans la liste :</strong> appaire-le d'abord dans les réglages Bluetooth du téléphone, et vérifie que le Bluetooth est activé dans le menu du tachygraphe. Sinon, utilise « Mon tachygraphe n'apparaît pas dans la liste ? » en haut de la page.</li>
+        <li><strong>Code à 6 chiffres :</strong> l'appairage se lance depuis le tachygraphe (menu Bluetooth › Appairage), puis dans les réglages Bluetooth du téléphone. Si ça bloque, supprime le tachy des appareils du téléphone et recommence.</li>
+        <li><strong>VDO Fleet ouvert :</strong> le tachygraphe n'accepte parfois qu'une appli à la fois.</li>
         <li><strong>DTCO 4.0 :</strong> pas de Bluetooth intégré, il faut le boîtier DTCO SmartLink branché à l'avant.</li>
         <li><strong>Code PIN refusé :</strong> recopie bien le code affiché ; il peut changer. Après 3 erreurs, attends la fin du blocage.</li>
         <li><strong>Temps non affichés :</strong> accepte le partage des données à l'insertion de ta carte.</li>
@@ -568,25 +570,27 @@ function onData(trtp, bytes){
   else if (trtp === TRTP.standardEventData) renderEvents(d, bytes);
 }
 
-const ACT = { drive:['🚛','Conduite'], work:['⚒️','Travail'], dispo:['⏳','Disponibilité'], rest:['😴','Repos'] };
+const ACT = { drive:['🚛','Conduite'], work:['⚒️','Travail'], dispo:['⏳','Disponibilité'], rest:['😴','Repos'], null:['•', null], undefined:['•', null] };
 function renderTimes(d){
   const [ico, lbl] = ACT[d.activity] || ['•', d.activity];
-  $('actIco').textContent = ico; $('actVal').textContent = lbl; $('actSince').textContent = 'depuis ' + fmt(d.since);
+  $('actIco').textContent = ico; $('actVal').textContent = lbl ?? '—'; $('actSince').textContent = d.since != null ? 'depuis ' + fmt(d.since) : '';
   const g = [
     ['Conduite continue', d.continuous, 270, 'avant la pause obligatoire de 45 min'],
     ['Conduite du jour', d.day, d.dayMax, d.dayMax > 540 ? 'journée de 10 h (' + (2 - (d.ext||0)) + ' restante cette semaine)' : 'journée de 9 h'],
     ['Conduite de la semaine', d.week, 3360, 'maximum 56 h'],
     ['Sur deux semaines', d.fortnight, 5400, 'maximum 90 h']
   ];
-  $('gauges').innerHTML = g.map(([n, v, max, sub]) => {
+  $('gauges').innerHTML = g.filter(([, v]) => v != null).map(([n, v, max, sub]) => {
     const p = Math.min(100, v / max * 100), c = p >= 95 ? 'var(--red)' : p >= 80 ? 'var(--amber)' : 'var(--green)';
     return `<div class="gauge"><div class="g-top"><span class="g-name">${n}</span><span class="g-val" style="color:${c}">${fmt(v)} <small>/ ${fmt(max)}</small></span></div>
       <div class="bar"><i style="width:${p}%;background:${c}"></i></div><div class="g-left">Reste ${fmt(max - v)} · ${sub}</div></div>`;
   }).join('');
-  const left = Math.min(270 - d.continuous, d.dayMax - d.day);
+  if (d.continuous == null || d.day == null){ $('nextBox').hidden = true; return; }
+  const dayLeft = d.shiftLeft != null ? d.shiftLeft : d.dayMax - d.day;
+  const left = Math.min(270 - d.continuous, dayLeft);
   $('nextBox').hidden = false;
   if (left <= 0){ $('nextIco').textContent = '🛑'; $('nextTitle').textContent = 'Arrête-toi maintenant'; $('nextSub').textContent = 'Limite de conduite atteinte.'; }
-  else if (270 - d.continuous <= d.dayMax - d.day){ $('nextIco').textContent = '☕'; $('nextTitle').textContent = 'Pause de 45 min dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left) + ' (ou 15 + 30 min)'; }
+  else if (270 - d.continuous <= dayLeft){ $('nextIco').textContent = '☕'; $('nextTitle').textContent = 'Pause de 45 min dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left) + ' (ou 15 + 30 min)'; }
   else { $('nextIco').textContent = '🛏️'; $('nextTitle').textContent = 'Fin de conduite du jour dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left); }
 }
 const clock = min => { const t = new Date(Date.now() + min*60000); return t.getHours() + 'h' + String(t.getMinutes()).padStart(2,'0'); };
@@ -616,17 +620,173 @@ function blocked(secs){
 
 function setAuto(on){
   $('swAuto').classList.toggle('on', on); clearInterval(S.autoTimer);
-  if (on && S.paired) S.autoTimer = setInterval(() => requestData(TRTP.personalTachData), 60000);
+  if (on && S.paired) S.autoTimer = setInterval(() => S.ble ? pollBle(DID_ALL) : requestData(TRTP.personalTachData), S.ble ? 30000 : 60000);
 }
 
 async function reset(msg, isErr){
-  const t = S.transport; S.transport = null;
+  const t = S.transport; S.transport = null; S.ble = false; $('btnEvents').hidden = false;
   clearInterval(S.autoTimer); clearInterval(S.banTimer); clearTimeout(S.watchdog);
   if (t) await t.close();
   S.paired = false; $('extraCard').hidden = true; $('consentBox').hidden = true; $('times').hidden = false; $('rawBox').hidden = true;
   $('pinWarn').className = 'warn'; $('pinWarn').textContent = 'Attention : après 3 erreurs, le tachygraphe bloque ton téléphone pendant 30 secondes, puis de plus en plus longtemps.';
   show('vPrepare');
   if (msg){ log(isErr ? 'er' : 'in', msg); if (isErr){ const n = $('unsupported'); n.hidden = false; n.textContent = msg; } }
+}
+
+/* =====================================================================
+   Smart 2 (VDO DTCO 4.1, SE5000 Smart 2) : ITS sur Bluetooth basse consommation.
+   Règlement (UE) 2021/1228 + spécification JRC « Remote HMI & Transport protocol for ITS » 1.0.
+   Service Diagnostics : FIFO (données) + Credits (contrôle de flux), messages UDS (ISO 14229).
+   Paquet FIFO = [nb de paquets (1er) ou 0][n° du paquet dès 1] + message.
+   ===================================================================== */
+const ITS = {
+  diag:'fa213def-aef4-475c-bcea-0a8d69073efc', fifo:'e413960c-75ba-4ca9-8a67-99bc052a1b13', credits:'e168d1a6-304f-42b4-ab96-4cd1d4efebd9',
+  download:'eef90782-55dd-4388-b80b-695aba7a69b5', vdo:'36ab9731-5701-489a-943a-5e16a9dd3183'
+};
+const DID = { vin:0xF190, time:0xF90B, moving:0xF905, mode1:0xF903, mode2:0xF904, card2:0xF90A, continuous:0xF923, breaks:0xF925,
+  current:0xF927, fortnight:0xF938, day:0xF99A, week:0xF99B, untilDailyRest:0xF99C, untilWeeklyRest:0xF9A1, shiftLeft:0xF9AF, weekLeft:0xF9B1 };
+const DID_FAST = ['moving','mode1','mode2','card2','continuous','breaks','current'];
+const DID_ALL = Object.keys(DID);
+
+const Its = {
+  split(msg, max = 20){
+    const chunk = max - 2, n = Math.max(1, Math.ceil(msg.length / chunk)), out = [];
+    for (let i = 0; i < n; i++) out.push(Uint8Array.from([i === 0 ? n : 0, i + 1, ...msg.slice(i*chunk, (i+1)*chunk)]));
+    return out;
+  },
+  assembler(){
+    let total = 0, next = 0, data = [];
+    return { errors: 0, add(p){
+      const [count, num] = p, body = Array.from(p.slice(2));
+      if (p.length < 2){ this.errors++; total = 0; return null; }
+      if (num === 1 && count >= 1){ if (total) this.errors++; total = count; next = 2; data = body; }
+      else if (count === 0 && total && num === next){ next++; data.push(...body); }
+      else { this.errors++; total = 0; return null; }
+      if (next <= total) return null;
+      total = 0; return data;
+    } };
+  },
+  minutes(v){ if (!v || !v.length || v.length > 4) return null; let m = 0; for (const b of v) m = m * 256 + b;
+    return m >= 0xFB * 256 ** (v.length - 1) ? null : m; },
+  mode(v){ return v && v.length ? ['rest','dispo','work','drive'][v[v.length-1] & 7] ?? null : null; },
+  bit(v){ if (!v || !v.length) return null; const x = v[v.length-1] & 3; return x === 1 ? true : x === 0 ? false : null; },
+  vin(v){ const t = String.fromCharCode(...v.filter(b => b && b !== 0xFF)).trim(); return t || null; },
+  time(v){ if (!v || v.length < 6) return null; const d = new Date(Date.UTC(1985 + v[5], v[3] - 1, Math.floor((v[4] + 3) / 4), v[2], v[1], Math.floor(v[0] / 4)));
+    return isNaN(d) ? null : d; }
+};
+
+class BleItsTransport {
+  constructor(acceptAll){ this.acceptAll = acceptAll; this.avail = 0; this.asm = Its.assembler(); this.queue = Promise.resolve(); this.lastCredit = 0; }
+  async open(){
+    this.dev = await navigator.bluetooth.requestDevice(this.acceptAll
+      ? { acceptAllDevices:true, optionalServices:[ITS.diag, ITS.download, ITS.vdo, 'device_information'] }
+      : { filters:[{ namePrefix:'DTCO' }, { namePrefix:'SE5000' }, { namePrefix:'Stoneridge' }, { services:[ITS.diag] }], optionalServices:[ITS.diag, ITS.download, ITS.vdo, 'device_information'] });
+    log('in', 'Appareil choisi : ' + (this.dev.name || 'sans nom'));
+    this.dev.addEventListener('gattserverdisconnected', () => { log('er', 'Bluetooth déconnecté'); if (!this.closing) this.onClose?.(); });
+    connText('Connexion au tachygraphe…');
+    this.gatt = await this.dev.gatt.connect();
+    log('in', 'Connexion Bluetooth : OK');
+    let svc;
+    try{ svc = await this.gatt.getPrimaryService(ITS.diag); }
+    catch(e){
+      const found = await this.gatt.getPrimaryServices().then(l => l.map(x => x.uuid).join(', ')).catch(() => '');
+      log('er', 'Service ITS absent. Services visibles : ' + (found || 'aucun'));
+      throw Object.assign(new Error('Ce n\'est pas un tachygraphe compatible (service ITS absent).'), { code:'noits' });
+    }
+    this.fifo = await svc.getCharacteristic(ITS.fifo);
+    this.cred = await svc.getCharacteristic(ITS.credits);
+    connText('Ouverture du canal sécurisé…');
+    this.cred.addEventListener('characteristicvaluechanged', e => this.onCredits(new Uint8Array(e.target.value.buffer)));
+    this.fifo.addEventListener('characteristicvaluechanged', e => this.onFifo(new Uint8Array(e.target.value.buffer)));
+    try{
+      await this.cred.startNotifications(); await sleep(1500);
+      await this.fifo.startNotifications(); await sleep(1500);
+    }catch(e){
+      log('er', 'Abonnement refusé : ' + e.message);
+      throw Object.assign(new Error('Le tachygraphe refuse la connexion : appaire d\'abord ton téléphone (code à 6 chiffres).'), { code:'pairing' });
+    }
+    for (let attempt = 0; attempt < 2 && !this.avail; attempt++){
+      if (attempt){ log('in', 'Aucun crédit reçu : réouverture du canal'); await this.writeCredits(0xFF); await sleep(1500); }
+      await this.writeCredits(1);
+      await this.waitCredits(5000);
+    }
+    if (!this.avail) throw Object.assign(new Error('Le tachygraphe ne répond pas. Vérifie que ta carte est insérée.'), { code:'nocredits' });
+    log('in', 'Canal ITS ouvert (' + this.avail + ' crédit)');
+  }
+  onCredits(b){
+    const c = b[0]; log('rx', '← crédits ' + hex(b));
+    if (c === 0xFF){ log('er', 'Le tachygraphe ferme le canal'); this.onClose?.(); return; }
+    this.avail += c; this.creditWaiter?.();
+  }
+  onFifo(b){
+    log('rx', '← ' + hex(b));
+    this.queue = this.queue.then(() => this.writeCredits(1)).catch(() => {});
+    const msg = this.asm.add(b);
+    if (msg) this.answer?.(msg);
+  }
+  waitCredits(ms){ return this.avail ? Promise.resolve() : new Promise(r => { const t = setTimeout(r, ms); this.creditWaiter = () => { clearTimeout(t); r(); }; }); }
+  async writeCredits(n){ log('tx', '→ crédits ' + hex([n])); this.lastCredit = Date.now(); await this.cred.writeValueWithoutResponse(Uint8Array.of(n)); }
+  /* Une requête UDS à la fois : attendre un crédit, envoyer, attendre la réponse (7F xx 78 = patienter). */
+  request(msg, timeout = 4000){
+    const run = async () => {
+      const gap = 350 - (Date.now() - this.lastCredit); if (gap > 0) await sleep(gap);
+      if (!this.avail) await this.waitCredits(3000);
+      if (!this.avail) throw new Error('pas de crédit');
+      this.avail--;
+      const reply = new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error('pas de réponse')), timeout);
+        this.answer = m => { if (m[0] === 0x7F && m[2] === 0x78) return; clearTimeout(t); this.answer = null; ok(m); }; });
+      for (const p of Its.split(msg)){ log('tx', '→ ' + hex(p)); await this.fifo.writeValueWithoutResponse(p); }
+      return reply;
+    };
+    const job = this.queue.then(run, run); this.queue = job.catch(() => {}); return job;
+  }
+  async readDid(id){
+    const r = await this.request([0x22, id >> 8, id & 0xFF]);
+    if (r[0] === 0x62 && ((r[1] << 8) | r[2]) === id) return { ok:true, data:r.slice(3) };
+    if (r[0] === 0x7F) return { ok:false, code:r[2] };
+    return { ok:false, code:-1 };
+  }
+  async close(){ this.closing = true; try{ await this.writeCredits(0xFF); }catch{} try{ this.gatt?.disconnect(); }catch{} }
+}
+
+function connText(t){ $('connText').textContent = t; }
+
+async function connectBle(acceptAll){
+  if (!navigator.bluetooth){ reset('Ce téléphone ne permet pas le Bluetooth dans le navigateur. Ouvre ROUTIA dans Chrome sur Android.', true); return; }
+  S.demo = false; S.ble = true; S.paired = false; S.values = {};
+  S.transport = new BleItsTransport(acceptAll);
+  S.transport.onClose = () => { if (S.transport) reset('Connexion au tachygraphe perdue', true); };
+  show('vConnecting'); connText('Choisis ton tachygraphe dans la liste…');
+  try{
+    await S.transport.open();
+    S.paired = true; openDash(); $('btnEvents').hidden = true;
+    await pollBle(DID_ALL);
+  }catch(e){
+    if (e.name === 'NotFoundError'){ reset(null); return; }
+    log('er', 'Échec : ' + e.message);
+    reset(e.code ? e.message : 'Connexion impossible : ' + e.message, true);
+  }
+}
+
+async function pollBle(keys){
+  const t = S.transport; if (!t || !S.ble) return;
+  const refused = {};
+  for (const k of keys){
+    if (S.transport !== t) return;
+    try{ const r = await t.readDid(DID[k]); if (r.ok) S.values[k] = r.data; else { refused[k] = r.code; delete S.values[k]; } }
+    catch(e){ log('er', k + ' : ' + e.message); }
+  }
+  const v = S.values, m = x => Its.minutes(v[x]);
+  const reading = { mode1: Its.mode(v.mode1), moving: Its.bit(v.moving), continuous: m('continuous'), breaks: m('breaks'), current: m('current'),
+    day: m('day'), week: m('week'), fortnight: m('fortnight'), untilDailyRest: m('untilDailyRest'), shiftLeft: m('shiftLeft'), weekLeft: m('weekLeft') };
+  log('in', 'Lecture : ' + JSON.stringify(reading));
+  const noConsent = reading.mode1 == null && [0x22, 0x33].includes(refused.mode1);
+  $('consentBox').hidden = !noConsent; $('times').hidden = noConsent; $('rawBox').hidden = true;
+  if (!noConsent) renderTimes({ activity: reading.moving ? 'drive' : reading.mode1, since: reading.current, continuous: reading.continuous,
+    day: reading.day, dayMax: reading.day != null && reading.day > 540 ? 600 : 540, week: reading.week, fortnight: reading.fortnight,
+    shiftLeft: reading.shiftLeft, untilDailyRest: reading.untilDailyRest, fromTacho: true });
+  S.tachoTime = Its.time(v.time); S.vin = v.vin ? Its.vin(v.vin) : null;
+  stamp();
 }
 
 /* ---------- Recherche Bluetooth basse consommation (diagnostic) ---------- */
@@ -664,20 +824,25 @@ async function bleScan(){
 
 /* ---------- Démarrage ---------- */
 const hasSerial = 'serial' in navigator;
-if (!hasSerial){ $('unsupported').hidden = false; $('btnConnect').disabled = true; }
+if (!navigator.bluetooth){ $('unsupported').hidden = false; $('btnConnect').disabled = true; }
 show('vPrepare');
-$('btnConnect').onclick = () => { $('unsupported').hidden = hasSerial; connect(false); };
+$('btnConnect').onclick = () => { $('unsupported').hidden = true; connectBle(false); };
 $('btnDemo').onclick = () => { $('unsupported').hidden = hasSerial; connect(true); };
 $('btnNotFound').onclick = () => show('vWide');
 $('btnWideBack').onclick = () => show('vPrepare');
 $('btnWideClassic').onclick = () => { if (!hasSerial){ $('wideResult').hidden = false; $('wideResult').textContent = 'Ouvre ROUTIA dans Chrome sur Android pour cette recherche.'; return; } connect(false, true); };
-$('btnWideBle').onclick = bleScan;
+$('btnWideBle').onclick = () => connectBle(true);
 $('btnWideCopy').onclick = () => $('btnCopy').click();
 $('btnCancel').onclick = () => reset('Connexion annulée');
 $('btnDisconnect').onclick = () => reset('Déconnecté');
 $('btnRetry').onclick = () => { show('vConnecting'); requestData(TRTP.personalTachData); };
-$('btnRefresh').onclick = () => requestData(TRTP.personalTachData);
-$('btnVehicle').onclick = () => requestData(TRTP.standardTachData);
+$('btnRefresh').onclick = () => S.ble ? pollBle(DID_ALL) : requestData(TRTP.personalTachData);
+$('btnVehicle').onclick = () => {
+  if (!S.ble) return requestData(TRTP.standardTachData);
+  extra('Véhicule', [['N° de série (VIN)', S.vin || '—'], ['Heure du tachygraphe (UTC)', S.tachoTime ? S.tachoTime.toISOString().slice(11,16) : '—'],
+    ['Véhicule en mouvement', Its.bit(S.values.moving) == null ? '—' : Its.bit(S.values.moving) ? 'Oui' : 'Non'],
+    ['Carte 2e conducteur', Its.bit(S.values.card2) ? 'Oui' : 'Non']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join(''));
+};
 $('btnEvents').onclick = () => requestData(TRTP.standardEventData);
 $('swAuto').onclick = () => setAuto(!$('swAuto').classList.contains('on'));
 $('pin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
@@ -691,7 +856,7 @@ $('btnPin').onclick = async () => {
 $('btnCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('log').innerText); log('in', 'Journal copié'); }catch{ log('er', 'Copie impossible'); } };
 $('btnClear').onclick = () => { $('log').textContent = ''; };
 if (new URLSearchParams(location.search).has('demo')) connect(true);
-window.ROUTIA_TACHY = { Proto, DemoTransport, S };   // pour les tests
+window.ROUTIA_TACHY = { Proto, DemoTransport, S, Its, ITS, DID };   // pour les tests
 </script>
 </body>
 </html>
