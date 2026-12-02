@@ -140,7 +140,7 @@
 <div id="app">
 
   <div class="header">
-    <a class="back" href="index.html" aria-label="Retour">‹</a>
+    <a class="back" href="index.html" id="backLink" aria-label="Retour">‹</a>
     <div class="logo">ROUT<span>IA</span></div>
     <span class="beta">BÊTA</span>
   </div>
@@ -179,6 +179,7 @@
     <div class="check"><i>🔗</i><div><b>Tachygraphe appairé au téléphone</b><span>Sur le tachy : menu Bluetooth › Appairage. Puis sur le téléphone : Réglages › Bluetooth › choisis « DTCO-… » et confirme le code à 6 chiffres (le même sur les deux écrans). À faire une seule fois.</span></div></div>
     <div class="check"><i>📵</i><div><b>Pas d'autre appli connectée au tachy</b><span>Ferme VDO Fleet ou une autre appli tachygraphe pendant la connexion.</span></div></div>
     <div class="notice" id="unsupported" hidden>Ton navigateur ne gère pas la connexion Bluetooth au tachygraphe. Ouvre ROUTIA dans <strong>Chrome sur Android</strong> (à jour) ou depuis l'appli du Play Store.</div>
+    <button class="btn" id="btnReconnect" hidden></button>
     <button class="btn" id="btnConnect">Connecter mon tachygraphe</button>
     <button class="link" id="btnDemo">Essayer avec un tachygraphe de démonstration</button>
     <button class="link" id="btnNotFound" style="color:var(--amber)">Mon tachygraphe n'apparaît pas dans la liste ?</button>
@@ -624,6 +625,8 @@ function setAuto(on){
 }
 
 async function reset(msg, isErr){
+  postStatus(false);
+  setTimeout(findKnown, 300);
   const t = S.transport; S.transport = null; S.ble = false; $('btnEvents').hidden = false;
   clearInterval(S.autoTimer); clearInterval(S.banTimer); clearTimeout(S.watchdog);
   if (t) await t.close();
@@ -676,15 +679,17 @@ const Its = {
 };
 
 class BleItsTransport {
-  constructor(acceptAll){ this.acceptAll = acceptAll; this.avail = 0; this.asm = Its.assembler(); this.queue = Promise.resolve(); this.lastCredit = 0; }
+  constructor(acceptAll, device = null){ this.acceptAll = acceptAll; this.dev = device; this.avail = 0; this.asm = Its.assembler(); this.queue = Promise.resolve(); this.lastCredit = 0; }
   async open(){
-    this.dev = await navigator.bluetooth.requestDevice(this.acceptAll
+    if (!this.dev) this.dev = await navigator.bluetooth.requestDevice(this.acceptAll
       ? { acceptAllDevices:true, optionalServices:[ITS.diag, ITS.download, ITS.vdo, 'device_information'] }
       : { filters:[{ namePrefix:'DTCO' }, { namePrefix:'SE5000' }, { namePrefix:'Stoneridge' }, { services:[ITS.diag] }], optionalServices:[ITS.diag, ITS.download, ITS.vdo, 'device_information'] });
     log('in', 'Appareil choisi : ' + (this.dev.name || 'sans nom'));
     this.dev.addEventListener('gattserverdisconnected', () => { log('er', 'Bluetooth déconnecté'); if (!this.closing) this.onClose?.(); });
     connText('Connexion au tachygraphe…');
-    this.gatt = await this.dev.gatt.connect();
+    this.gatt = await Promise.race([this.dev.gatt.connect(),
+      sleep(15000).then(() => { throw Object.assign(new Error('Tachygraphe hors de portée : rapproche-toi du camion, carte insérée.'), { code:'range' }); })]);
+    try{ localStorage.setItem('routia_tachy', this.dev.name || ''); }catch{}
     log('in', 'Connexion Bluetooth : OK');
     let svc;
     try{ svc = await this.gatt.getPrimaryService(ITS.diag); }
@@ -751,12 +756,12 @@ class BleItsTransport {
 
 function connText(t){ $('connText').textContent = t; }
 
-async function connectBle(acceptAll){
+async function connectBle(acceptAll, device = null){
   if (!navigator.bluetooth){ reset('Ce téléphone ne permet pas le Bluetooth dans le navigateur. Ouvre ROUTIA dans Chrome sur Android.', true); return; }
   S.demo = false; S.ble = true; S.paired = false; S.values = {};
-  S.transport = new BleItsTransport(acceptAll);
+  S.transport = new BleItsTransport(acceptAll, device);
   S.transport.onClose = () => { if (S.transport) reset('Connexion au tachygraphe perdue', true); };
-  show('vConnecting'); connText('Choisis ton tachygraphe dans la liste…');
+  show('vConnecting'); connText(device ? 'Reconnexion à ' + (device.name || 'ton tachygraphe') + '…' : 'Choisis ton tachygraphe dans la liste…');
   try{
     await S.transport.open();
     S.paired = true; openDash(); $('btnEvents').hidden = true;
@@ -787,6 +792,27 @@ async function pollBle(keys){
     shiftLeft: reading.shiftLeft, untilDailyRest: reading.untilDailyRest, fromTacho: true });
   S.tachoTime = Its.time(v.time); S.vin = v.vin ? Its.vin(v.vin) : null;
   stamp();
+  const act = { drive:'Conduite', work:'Travail', dispo:'Dispo', rest:'Repos' }[reading.moving ? 'drive' : reading.mode1] || '';
+  postStatus(true, noConsent ? 'partage des données refusé' : [act, reading.continuous != null ? 'conduite continue ' + fmt(reading.continuous) : '',
+    reading.continuous != null ? 'pause dans ' + fmt(Math.max(0, 270 - reading.continuous)) : ''].filter(Boolean).join(' · '));
+}
+
+/* Statut vers l'accueil de ROUTIA (la page tourne dans l'appli, en arrière-plan). */
+const inApp = window.parent !== window;
+function postStatus(connected, summary = ''){ if (inApp) try{ parent.postMessage({ type:'routia-tachy', connected, summary }, location.origin); }catch{} }
+
+/* Reconnexion en un geste au tachygraphe déjà autorisé (sans repasser par la liste). */
+async function findKnown(){
+  const b = $('btnReconnect'); b.hidden = true;
+  if (S.transport || !navigator.bluetooth?.getDevices) return;
+  try{
+    const list = await navigator.bluetooth.getDevices();
+    const last = (() => { try{ return localStorage.getItem('routia_tachy'); }catch{ return null; } })();
+    const dev = list.find(d => d.name && d.name === last) || list.find(d => /^(DTCO|SE5000|Stoneridge)/i.test(d.name || ''));
+    if (!dev) return;
+    b.textContent = '🔄 Se reconnecter à ' + dev.name; b.hidden = false;
+    b.onclick = () => connectBle(false, dev);
+  }catch{}
 }
 
 /* ---------- Recherche Bluetooth basse consommation (diagnostic) ---------- */
@@ -826,6 +852,8 @@ async function bleScan(){
 const hasSerial = 'serial' in navigator;
 if (!navigator.bluetooth){ $('unsupported').hidden = false; $('btnConnect').disabled = true; }
 show('vPrepare');
+findKnown();
+if (inApp){ $('backLink').onclick = e => { e.preventDefault(); parent.postMessage({ type:'routia-tachy-back' }, location.origin); }; document.querySelector('.header').hidden = true; }
 $('btnConnect').onclick = () => { $('unsupported').hidden = true; connectBle(false); };
 $('btnDemo').onclick = () => { $('unsupported').hidden = hasSerial; connect(true); };
 $('btnNotFound').onclick = () => show('vWide');
