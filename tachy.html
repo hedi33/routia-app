@@ -256,6 +256,7 @@
 
       <div class="updated" id="updated"></div>
       <div class="toggle"><span>Actualiser toutes les minutes</span><button class="sw on" id="swAuto" aria-label="Actualisation automatique"></button></div>
+      <div class="toggle"><span>Le chrono de ROUTIA suit le tachygraphe</span><button class="sw on" id="swSync" aria-label="Chrono synchronisé"></button></div>
       <button class="btn" id="btnRefresh">Actualiser maintenant</button>
       <div class="btn-row">
         <button class="btn sec" id="btnVehicle">🚛 Véhicule</button>
@@ -332,6 +333,7 @@
   <p class="foot">ROUTIA t'aide à suivre tes temps, mais ne remplace pas le tachygraphe. En cas de contrôle, seul le tachygraphe fait foi.</p>
 </div>
 
+<script src="rse.js"></script>
 <script>
 /* =====================================================================
    ROUTIA — connexion au tachygraphe (interface ITS)
@@ -791,10 +793,27 @@ async function pollBle(keys){
     day: reading.day, dayMax: reading.day != null && reading.day > 540 ? 600 : 540, week: reading.week, fortnight: reading.fortnight,
     shiftLeft: reading.shiftLeft, untilDailyRest: reading.untilDailyRest, fromTacho: true });
   S.tachoTime = Its.time(v.time); S.vin = v.vin ? Its.vin(v.vin) : null;
+  if (!noConsent) syncChrono(reading);
   stamp();
-  const act = { drive:'Conduite', work:'Travail', dispo:'Dispo', rest:'Repos' }[reading.moving ? 'drive' : reading.mode1] || '';
+  const act = { drive:'Conduite', work:'Travail', dispo:'Dispo', rest: reading.current != null && reading.current < 180 ? 'Pause' : 'Repos' }[reading.moving ? 'drive' : reading.mode1] || '';
   postStatus(true, noConsent ? 'partage des données refusé' : [act, reading.continuous != null ? 'conduite continue ' + fmt(reading.continuous) : '',
     reading.continuous != null ? 'pause dans ' + fmt(Math.max(0, 270 - reading.continuous)) : ''].filter(Boolean).join(' · '));
+}
+
+/* Le chrono de ROUTIA (accueil + onglet Chrono) suit l'activité lue sur le tachygraphe.
+   Repos de moins de 3 h = pause ; au-delà, il devient un repos (même heure de début). */
+const syncOn = () => { try{ return localStorage.getItem('routia_tachy_sync') !== '0'; }catch{ return true; } };
+function syncChrono(r){
+  if (!window.RSE || !syncOn() || r.mode1 == null) return;
+  try{ localStorage.setItem('routia_tachy_live', JSON.stringify(Date.now())); }catch{}
+  let mode = r.moving ? 'drive' : r.mode1;
+  if (mode === 'rest') mode = r.current != null && r.current >= 180 ? 'rest' : 'pause';
+  const at = r.current != null ? Date.now() - r.current * 60000 : Date.now();
+  const s = RSE.state();
+  if (s.running && s.mode === mode) return;
+  if (s.running && s.mode === 'pause' && mode === 'rest' && (s.src === 'tachy')){ RSE.convertCurrent('rest'); log('in', 'Chrono ROUTIA : pause → repos'); return; }
+  RSE.switchAt(mode, at, 'tachy');
+  log('in', 'Chrono ROUTIA → ' + RSE.MODES[mode].name + ' depuis ' + fmt(r.current ?? 0));
 }
 
 /* Statut vers l'accueil de ROUTIA (la page tourne dans l'appli, en arrière-plan). */
@@ -873,6 +892,8 @@ $('btnVehicle').onclick = () => {
 };
 $('btnEvents').onclick = () => requestData(TRTP.standardEventData);
 $('swAuto').onclick = () => setAuto(!$('swAuto').classList.contains('on'));
+$('swSync').classList.toggle('on', syncOn());
+$('swSync').onclick = () => { const on = !syncOn(); try{ localStorage.setItem('routia_tachy_sync', on ? '1' : '0'); if (!on) localStorage.removeItem('routia_tachy_live'); }catch{} $('swSync').classList.toggle('on', on); if (on && S.ble) pollBle(DID_FAST); };
 $('pin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnPin').click(); });
 $('btnPin').onclick = async () => {
