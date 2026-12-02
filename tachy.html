@@ -109,7 +109,7 @@
   .sw.on{background:var(--amber);border-color:var(--amber)}
   .sw.on::after{left:21px;background:#000}
   .raw{margin-top:10px;background:var(--s1);border:1px dashed var(--borderL);border-radius:12px;padding:12px;font-size:12px;color:var(--textD);line-height:1.45}
-  .raw code{display:block;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--cyan);word-break:break-all;max-height:110px;overflow:auto}
+  .raw code{display:block;white-space:pre-wrap;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--cyan);word-break:break-all;max-height:110px;overflow:auto}
   .kv{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
   .kv:last-child{border-bottom:0}
   .kv span{color:var(--textD)}
@@ -181,6 +181,23 @@
     <div class="notice" id="unsupported" hidden>Ton navigateur ne gère pas la connexion Bluetooth au tachygraphe. Ouvre ROUTIA dans <strong>Chrome sur Android</strong> (à jour) ou depuis l'appli du Play Store.</div>
     <button class="btn" id="btnConnect">Connecter mon tachygraphe</button>
     <button class="link" id="btnDemo">Essayer avec un tachygraphe de démonstration</button>
+    <button class="link" id="btnNotFound" style="color:var(--amber)">Mon tachygraphe n'apparaît pas dans la liste ?</button>
+  </section>
+
+  <!-- Recherche élargie -->
+  <section class="card" id="vWide" hidden>
+    <div class="label">Recherche élargie</div>
+    <p class="muted">Certains tachygraphes utilisent un Bluetooth « maison » que le téléphone ne montre pas dans la recherche normale. Essaie ces deux recherches, l'une après l'autre.</p>
+    <button class="btn" id="btnWideClassic">🔎 Recherche élargie</button>
+    <p class="warn">Choisis ton tachygraphe s'il apparaît. ROUTIA essaiera de s'y connecter.</p>
+    <button class="btn sec" id="btnWideBle" style="margin-top:12px">📡 Recherche Bluetooth basse consommation</button>
+    <p class="warn">Montre tous les appareils Bluetooth autour de toi. Choisis ton tachygraphe : ROUTIA note ce qu'il trouve pour l'équipe.</p>
+    <div class="raw" id="wideResult" hidden></div>
+    <div class="check" style="margin-top:6px"><i>💡</i><div><b>Tachygraphe DTCO 4.0 ?</b><span>Il n'a pas de Bluetooth intégré : il faut un boîtier « DTCO SmartLink » branché à l'avant. Le DTCO 4.1 et le SE5000 Smart l'ont d'origine.</span></div></div>
+    <div class="btn-row">
+      <button class="btn sec" id="btnWideCopy">Copier le diagnostic</button>
+      <button class="btn sec" id="btnWideBack">Retour</button>
+    </div>
   </section>
 
   <!-- 2. Connexion en cours -->
@@ -283,7 +300,8 @@
     <summary>Ça ne marche pas ?</summary>
     <div class="d-body">
       <ul>
-        <li><strong>Le tachygraphe n'apparaît pas dans la liste :</strong> appaire-le d'abord dans les réglages Bluetooth du téléphone, et vérifie que le Bluetooth est activé dans le menu du tachygraphe.</li>
+        <li><strong>Le tachygraphe n'apparaît pas dans la liste :</strong> appaire-le d'abord dans les réglages Bluetooth du téléphone, et vérifie que le Bluetooth est activé dans le menu du tachygraphe. Sinon, utilise « Mon tachygraphe n'apparaît pas dans la liste ? » en haut de la page.</li>
+        <li><strong>DTCO 4.0 :</strong> pas de Bluetooth intégré, il faut le boîtier DTCO SmartLink branché à l'avant.</li>
         <li><strong>Code PIN refusé :</strong> recopie bien le code affiché ; il peut changer. Après 3 erreurs, attends la fin du blocage.</li>
         <li><strong>Temps non affichés :</strong> accepte le partage des données à l'insertion de ta carte.</li>
         <li><strong>Plus de 24 h sans connexion :</strong> le tachygraphe oublie le téléphone, le code PIN sera redemandé. C'est normal.</li>
@@ -360,9 +378,16 @@ const Proto = {
 const hex = a => Array.from(a, b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 
 /* ---------- Transports ---------- */
+/* Identifiants Bluetooth série connus (standard + modules série courants). Chrome cache les autres. */
+const SERIAL_UUIDS = [SPP_UUID, '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ffe0-0000-1000-8000-00805f9b34fb',
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e', '00001103-0000-1000-8000-00805f9b34fb'];
 class SerialTransport {
+  constructor(wide = false){ this.wide = wide; }
   async open(){
-    this.port = await navigator.serial.requestPort({ filters:[{ bluetoothServiceClassId: SPP_UUID }], allowedBluetoothServiceClassIds:[SPP_UUID] });
+    this.port = await navigator.serial.requestPort(this.wide
+      ? { allowedBluetoothServiceClassIds: SERIAL_UUIDS }
+      : { filters:[{ bluetoothServiceClassId: SPP_UUID }], allowedBluetoothServiceClassIds:[SPP_UUID] });
+    try{ log('in', 'Port choisi : ' + JSON.stringify(this.port.getInfo())); }catch{}
     await this.port.open({ baudRate:115200 });   // ignoré en Bluetooth, obligatoire pour l'API
     this.writer = this.port.writable.getWriter();
     this.loop();
@@ -447,8 +472,8 @@ function log(cls, msg){
   $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
 }
 function show(view){
-  ['vPrepare','vConnecting','vPin','vBlocked','vDash'].forEach(v => $(v).hidden = v !== view);
-  const step = { vPrepare:1, vConnecting:2, vPin:3, vBlocked:3, vDash:4 }[view];
+  ['vPrepare','vWide','vConnecting','vPin','vBlocked','vDash'].forEach(v => $(v).hidden = v !== view);
+  const step = { vPrepare:1, vWide:1, vConnecting:2, vPin:3, vBlocked:3, vDash:4 }[view];
   document.querySelectorAll('.step').forEach(s => { const n = +s.dataset.s; s.className = 'step' + (n === step ? ' now' : n < step ? ' done' : ''); });
   $('hero').classList.toggle('live', view === 'vDash');
 }
@@ -461,9 +486,9 @@ async function send(sid, trtp, data = [], len = null){
 }
 const requestData = trtp => send(SID.RequestData, trtp, [], $('optLenReq').value === 'table' ? 1 : 0);
 
-async function connect(demo){
+async function connect(demo, wide = false){
   S.demo = demo; S.myId = NEW_ID; S.rx = []; S.seg = {}; S.paired = false;
-  S.transport = demo ? new DemoTransport() : new SerialTransport();
+  S.transport = demo ? new DemoTransport() : new SerialTransport(wide);
   S.transport.onData = v => onBytes(v);
   S.transport.onClose = () => { if (S.transport) reset('Connexion perdue'); };
   S.transport.onError = e => log('er', 'Lecture interrompue : ' + e.message);
@@ -604,12 +629,50 @@ async function reset(msg, isErr){
   if (msg){ log(isErr ? 'er' : 'in', msg); if (isErr){ const n = $('unsupported'); n.hidden = false; n.textContent = msg; } }
 }
 
+/* ---------- Recherche Bluetooth basse consommation (diagnostic) ---------- */
+const BLE_SERVICES = ['device_information', 'battery_service', 'generic_access',
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e', '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+  '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb'];
+async function bleScan(){
+  const out = $('wideResult'); out.hidden = false;
+  if (!navigator.bluetooth){ out.textContent = 'Ce téléphone ne permet pas la recherche Bluetooth basse consommation dans le navigateur.'; log('er', 'Web Bluetooth indisponible'); return; }
+  try{
+    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices: BLE_SERVICES });
+    const lines = ['Appareil : ' + (dev.name || 'sans nom') + ' (id ' + dev.id + ')'];
+    log('in', 'BLE choisi : ' + (dev.name || 'sans nom') + ' · ' + dev.id);
+    out.innerHTML = '<strong style="color:var(--text)">Recherche en cours…</strong>';
+    try{
+      const gatt = await dev.gatt.connect(); lines.push('Connexion : OK');
+      const services = await gatt.getPrimaryServices().catch(() => []);
+      lines.push('Services reconnus : ' + (services.map(x => x.uuid).join(', ') || 'aucun parmi les connus'));
+      const dis = services.find(x => x.uuid.startsWith('0000180a'));
+      if (dis){
+        for (const [n, c] of [['Fabricant','manufacturer_name_string'], ['Modèle','model_number_string'], ['Logiciel','firmware_revision_string']]){
+          try{ const v = await (await dis.getCharacteristic(c)).readValue(); lines.push(n + ' : ' + new TextDecoder().decode(v)); }catch{}
+        }
+      }
+      gatt.disconnect();
+    }catch(e){ lines.push('Connexion : impossible (' + e.message + ')'); }
+    lines.forEach(l => log('in', 'BLE · ' + l));
+    out.innerHTML = '<strong style="color:var(--text)">Résultat noté dans le diagnostic ✅</strong><code></code>Copie le diagnostic et envoie-le au support ROUTIA.';
+    out.querySelector('code').textContent = lines.join('\n');
+  }catch(e){
+    if (e.name === 'NotFoundError'){ out.textContent = 'Aucun appareil choisi.'; return; }
+    out.textContent = 'Recherche impossible : ' + e.message; log('er', 'BLE : ' + e.message);
+  }
+}
+
 /* ---------- Démarrage ---------- */
 const hasSerial = 'serial' in navigator;
 if (!hasSerial){ $('unsupported').hidden = false; $('btnConnect').disabled = true; }
 show('vPrepare');
 $('btnConnect').onclick = () => { $('unsupported').hidden = hasSerial; connect(false); };
 $('btnDemo').onclick = () => { $('unsupported').hidden = hasSerial; connect(true); };
+$('btnNotFound').onclick = () => show('vWide');
+$('btnWideBack').onclick = () => show('vPrepare');
+$('btnWideClassic').onclick = () => { if (!hasSerial){ $('wideResult').hidden = false; $('wideResult').textContent = 'Ouvre ROUTIA dans Chrome sur Android pour cette recherche.'; return; } connect(false, true); };
+$('btnWideBle').onclick = bleScan;
+$('btnWideCopy').onclick = () => $('btnCopy').click();
 $('btnCancel').onclick = () => reset('Connexion annulée');
 $('btnDisconnect').onclick = () => reset('Déconnecté');
 $('btnRetry').onclick = () => { show('vConnecting'); requestData(TRTP.personalTachData); };
