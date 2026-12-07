@@ -178,6 +178,16 @@
     <div class="check"><i>💳</i><div><b>Ta carte conducteur insérée</b><span>Et le partage des données (ITS) accepté sur le tachygraphe. Sans carte, le tachy ne répond pas.</span></div></div>
     <div class="check"><i>🔗</i><div><b>Tachygraphe appairé au téléphone</b><span>Sur le tachy : menu Bluetooth › Appairage. Puis sur le téléphone : Réglages › Bluetooth › choisis « DTCO-… » et confirme le code à 6 chiffres (le même sur les deux écrans). À faire une seule fois.</span></div></div>
     <div class="check"><i>📵</i><div><b>Pas d'autre appli connectée au tachy</b><span>Ferme VDO Fleet ou une autre appli tachygraphe pendant la connexion.</span></div></div>
+    <div class="notice" id="pairHelp" hidden style="background:#FFAA0012;border-color:#FFAA0066">
+      <strong>Ton téléphone n'est pas encore appairé au tachygraphe.</strong> Le tachy accepte la connexion mais ne répond pas tant que l'appairage n'est pas fait. À l'arrêt, carte insérée :
+      <ol style="margin:8px 0 0 18px;line-height:1.5">
+        <li>Sur le tachy, accepte le partage des données : <b>« Export données perso : Oui »</b> (VDO : « données ITS »).</li>
+        <li>Sur le tachy : menu <b>Bluetooth › Appairage</b> (« En attente du disp. »).</li>
+        <li>Tout de suite, sur le téléphone : Réglages › Bluetooth › <b>Associer un nouvel appareil</b>, choisis ton tachy et valide le <b>code à 6 chiffres</b> sur le téléphone puis sur le tachy.</li>
+        <li>Le tachy n'apparaît pas dans les réglages ? Installe l'appli gratuite <b>nRF Connect</b> (Play Store), touche <b>SCAN</b>, puis <b>⋮ › Bond</b> à côté de ton tachy, et valide le code.</li>
+        <li>Reviens ici et touche <b>Connecter mon tachygraphe</b>.</li>
+      </ol>
+    </div>
     <div class="notice" id="unsupported" hidden>Ton navigateur ne gère pas la connexion Bluetooth au tachygraphe. Ouvre ROUTIA dans <strong>Chrome sur Android</strong> (à jour) ou depuis l'appli du Play Store.</div>
     <button class="btn" id="btnReconnect" hidden></button>
     <button class="btn" id="btnConnect">Connecter mon tachygraphe</button>
@@ -713,12 +723,15 @@ class BleItsTransport {
       log('er', 'Abonnement refusé : ' + e.message);
       throw Object.assign(new Error('Le tachygraphe refuse la connexion : appaire d\'abord ton téléphone (code à 6 chiffres).'), { code:'pairing' });
     }
-    for (let attempt = 0; attempt < 2 && !this.avail; attempt++){
-      if (attempt){ log('in', 'Aucun crédit reçu : réouverture du canal'); await this.writeCredits(0xFF); await sleep(1500); }
+    /* v8.2 : jusqu'à 45 s d'attente, le temps qu'une fenêtre d'appairage soit validée sur le téléphone et le tachy */
+    const until = Date.now() + 45000;
+    for (let attempt = 0; !this.avail && Date.now() < until; attempt++){
+      if (attempt === 1) connText('Si une fenêtre avec un code s\'affiche, valide-la sur le téléphone puis sur le tachygraphe…');
+      if (attempt && attempt % 3 === 0){ log('in', 'Aucun crédit reçu : réouverture du canal'); await this.writeCredits(0xFF); await sleep(1500); }
       await this.writeCredits(1);
       await this.waitCredits(5000);
     }
-    if (!this.avail) throw Object.assign(new Error('Le tachygraphe ne répond pas. Vérifie que ta carte est insérée.'), { code:'nocredits' });
+    if (!this.avail) throw Object.assign(new Error('Le tachygraphe ne répond pas : ton téléphone n\'est sans doute pas appairé (voir les étapes ci-dessus).'), { code:'nocredits' });
     log('in', 'Canal ITS ouvert (' + this.avail + ' crédit)');
     /* v8.2 : on donne d'avance assez de crédits au tachygraphe pour qu'il puisse renvoyer une réponse
        en plusieurs paquets (Stoneridge : paquets de 20 octets ; avec 1 seul crédit, il restait bloqué). */
@@ -776,6 +789,7 @@ async function connectBle(acceptAll, device = null){
     if (e.name === 'NotFoundError'){ reset(null); return; }
     log('er', 'Échec : ' + e.message);
     reset(e.code ? e.message : 'Connexion impossible : ' + e.message, true);
+    $('pairHelp').hidden = e.code !== 'nocredits' && e.code !== 'pairing';
   }
 }
 
@@ -881,7 +895,7 @@ if (!navigator.bluetooth){ $('unsupported').hidden = false; $('btnConnect').disa
 show('vPrepare');
 findKnown();
 if (inApp){ $('backLink').onclick = e => { e.preventDefault(); parent.postMessage({ type:'routia-tachy-back' }, location.origin); }; document.querySelector('.header').hidden = true; }
-$('btnConnect').onclick = () => { $('unsupported').hidden = true; connectBle(false); };
+$('btnConnect').onclick = () => { $('unsupported').hidden = true; $('pairHelp').hidden = true; connectBle(false); };
 $('btnDemo').onclick = () => { $('unsupported').hidden = hasSerial; connect(true); };
 $('btnNotFound').onclick = () => show('vWide');
 $('btnWideBack').onclick = () => show('vPrepare');
