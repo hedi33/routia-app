@@ -651,7 +651,8 @@ const ITS = {
 const DID = { vin:0xF190, time:0xF90B, moving:0xF905, mode1:0xF903, mode2:0xF904, card2:0xF90A, continuous:0xF923, breaks:0xF925,
   current:0xF927, fortnight:0xF938, day:0xF99A, week:0xF99B, untilDailyRest:0xF99C, untilWeeklyRest:0xF9A1, shiftLeft:0xF9AF, weekLeft:0xF9B1 };
 const DID_FAST = ['moving','mode1','mode2','card2','continuous','breaks','current'];
-const DID_ALL = Object.keys(DID);
+const EXTRA_CREDITS = 7;   // + le crédit d'ouverture = 8 paquets d'avance
+const DID_ALL = Object.keys(DID).filter(k => k !== 'vin').concat('vin');
 
 const Its = {
   split(msg, max = 20){
@@ -719,6 +720,9 @@ class BleItsTransport {
     }
     if (!this.avail) throw Object.assign(new Error('Le tachygraphe ne répond pas. Vérifie que ta carte est insérée.'), { code:'nocredits' });
     log('in', 'Canal ITS ouvert (' + this.avail + ' crédit)');
+    /* v8.2 : on donne d'avance assez de crédits au tachygraphe pour qu'il puisse renvoyer une réponse
+       en plusieurs paquets (Stoneridge : paquets de 20 octets ; avec 1 seul crédit, il restait bloqué). */
+    await sleep(350); await this.writeCredits(EXTRA_CREDITS);
   }
   onCredits(b){
     const c = b[0]; log('rx', '← crédits ' + hex(b));
@@ -743,7 +747,7 @@ class BleItsTransport {
       const reply = new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error('pas de réponse')), timeout);
         this.answer = m => { if (m[0] === 0x7F && m[2] === 0x78) return; clearTimeout(t); this.answer = null; ok(m); }; });
       for (const p of Its.split(msg)){ log('tx', '→ ' + hex(p)); await this.fifo.writeValueWithoutResponse(p); }
-      return reply;
+      return reply.catch(async e => { try{ await this.writeCredits(1); }catch{} throw e; });
     };
     const job = this.queue.then(run, run); this.queue = job.catch(() => {}); return job;
   }
@@ -776,7 +780,11 @@ async function connectBle(acceptAll, device = null){
 }
 
 async function pollBle(keys){
-  const t = S.transport; if (!t || !S.ble) return;
+  const t = S.transport; if (!t || !S.ble || S.polling) return;
+  S.polling = true;
+  try{ await pollBleRun(t, keys); } finally { S.polling = false; }
+}
+async function pollBleRun(t, keys){
   const refused = {};
   for (const k of keys){
     if (S.transport !== t) return;
