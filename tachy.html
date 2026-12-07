@@ -775,7 +775,7 @@ class BleItsTransport {
   /* Test avancé : propriétés des caractéristiques, écoute du service de téléchargement,
      puis plusieurs variantes de message. Tout ce qui revient est noté dans le journal. */
   async probe(){
-    const props = c => Object.entries(c.properties || {}).filter(([, v]) => v).map(([k]) => k).join('+');
+    const props = c => ['read','write','writeWithoutResponse','notify','indicate','authenticatedSignedWrites','reliableWrite'].filter(k => c.properties && c.properties[k]).join('+') || '?';
     log('in', 'TEST · FIFO diag : ' + props(this.fifo) + ' · crédits diag : ' + props(this.cred));
     try{
       const dl = await this.gatt.getPrimaryService(ITS.download);
@@ -964,7 +964,9 @@ $('btnPin').onclick = async () => {
 };
 $('btnProbe').onclick = async () => {
   if (!S.ble || !S.transport?.probe){ log('er', 'Connecte d\'abord ton tachygraphe, puis lance le test.'); return; }
-  setAuto(false); S.polling = true; $('btnProbe').disabled = true; $('btnProbe').textContent = '🧪 Test en cours (≈ 40 s)…';
+  setAuto(false); $('btnProbe').disabled = true; $('btnProbe').textContent = '🧪 Fin de la lecture en cours…';
+  while (S.polling) await sleep(300);
+  S.polling = true; $('btnProbe').textContent = '🧪 Test en cours (≈ 40 s)…';
   try{ await S.transport.probe(); } finally { S.polling = false; $('btnProbe').disabled = false; $('btnProbe').textContent = '🧪 Test avancé du tachygraphe (connecté, à l\'arrêt)'; }
 };
 $('btnCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('log').innerText); log('in', 'Journal copié'); }catch{ log('er', 'Copie impossible'); } };
