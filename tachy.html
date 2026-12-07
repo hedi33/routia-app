@@ -327,6 +327,7 @@
     <div class="d-body">
       <p>Journal technique des échanges avec le tachygraphe. En cas de problème, copie-le et envoie-le au support ROUTIA.</p>
       <div id="log"></div>
+      <button class="btn sec" id="btnProbe" style="margin-bottom:8px">🧪 Test avancé du tachygraphe (connecté, à l'arrêt)</button>
       <div class="btn-row">
         <button class="btn sec" id="btnCopy">Copier</button>
         <button class="btn sec" id="btnClear">Effacer</button>
@@ -711,6 +712,7 @@ class BleItsTransport {
       log('er', 'Service ITS absent. Services visibles : ' + (found || 'aucun'));
       throw Object.assign(new Error('Ce n\'est pas un tachygraphe compatible (service ITS absent).'), { code:'noits' });
     }
+    this.svc = svc;
     this.fifo = await svc.getCharacteristic(ITS.fifo);
     this.cred = await svc.getCharacteristic(ITS.credits);
     connText('Ouverture du canal sécurisé…');
@@ -769,6 +771,42 @@ class BleItsTransport {
     if (r[0] === 0x62 && ((r[1] << 8) | r[2]) === id) return { ok:true, data:r.slice(3) };
     if (r[0] === 0x7F) return { ok:false, code:r[2] };
     return { ok:false, code:-1 };
+  }
+  /* Test avancé : propriétés des caractéristiques, écoute du service de téléchargement,
+     puis plusieurs variantes de message. Tout ce qui revient est noté dans le journal. */
+  async probe(){
+    const props = c => Object.entries(c.properties || {}).filter(([, v]) => v).map(([k]) => k).join('+');
+    log('in', 'TEST · FIFO diag : ' + props(this.fifo) + ' · crédits diag : ' + props(this.cred));
+    try{
+      const dl = await this.gatt.getPrimaryService(ITS.download);
+      for (const c of await dl.getCharacteristics()){
+        log('in', 'TEST · service téléchargement ' + c.uuid.slice(0, 8) + ' : ' + props(c));
+        if (c.properties.notify || c.properties.indicate){
+          c.addEventListener('characteristicvaluechanged', e => log('rx', '← [téléch. ' + c.uuid.slice(0, 4) + '] ' + hex(new Uint8Array(e.target.value.buffer))));
+          try{ await c.startNotifications(); }catch(e){ log('er', 'TEST · abonnement téléch. : ' + e.message); }
+        }
+      }
+    }catch(e){ log('er', 'TEST · service téléchargement : ' + e.message); }
+    for (const c of await (this.svc.getCharacteristics ? this.svc.getCharacteristics() : Promise.resolve([])).catch(() => [])) log('in', 'TEST · service diag ' + c.uuid.slice(0, 8) + ' : ' + props(c));
+    const tries = [
+      ['Présence (3E 00)', [1, 1, 0x3E, 0x00]],
+      ['Session normale (10 01)', [1, 1, 0x10, 0x01]],
+      ['Session étendue (10 03)', [1, 1, 0x10, 0x03]],
+      ['VIN, en-tête 01 01', [1, 1, 0x22, 0xF1, 0x90]],
+      ['VIN, en-tête 01 00', [1, 0, 0x22, 0xF1, 0x90]],
+      ['VIN, en-tête 00 01', [0, 1, 0x22, 0xF1, 0x90]],
+      ['VIN, sans en-tête', [0x22, 0xF1, 0x90]],
+      ['VIN, longueur + message', [3, 0x22, 0xF1, 0x90]],
+    ];
+    this.answer = null;
+    for (const [name, bytes] of tries){
+      log('in', 'TEST · ' + name);
+      await this.writeCredits(4); await sleep(400);
+      log('tx', '→ ' + hex(bytes));
+      try{ await this.fifo.writeValueWithoutResponse(Uint8Array.from(bytes)); }catch(e){ log('er', 'écriture : ' + e.message); }
+      await sleep(3500);
+    }
+    log('in', 'TEST terminé : copie le journal et envoie-le.');
   }
   async close(){ this.closing = true; try{ await this.writeCredits(0xFF); }catch{} try{ this.gatt?.disconnect(); }catch{} }
 }
@@ -923,6 +961,11 @@ $('btnPin').onclick = async () => {
   if (!/^\d{4}$/.test(p)){ $('pinWarn').className = 'warn hot'; $('pinWarn').textContent = 'Le code fait 4 chiffres.'; return; }
   if (S.fails % 3 === 2 && !confirm('Dernier essai avant blocage. Envoyer ce code ?')) return;
   await send(SID.SendPIN, +$('optTrtp').value, [...p].map(c => $('optPinFmt').value === 'ascii' ? c.charCodeAt(0) : +c));
+};
+$('btnProbe').onclick = async () => {
+  if (!S.ble || !S.transport?.probe){ log('er', 'Connecte d\'abord ton tachygraphe, puis lance le test.'); return; }
+  setAuto(false); S.polling = true; $('btnProbe').disabled = true; $('btnProbe').textContent = '🧪 Test en cours (≈ 40 s)…';
+  try{ await S.transport.probe(); } finally { S.polling = false; $('btnProbe').disabled = false; $('btnProbe').textContent = '🧪 Test avancé du tachygraphe (connecté, à l\'arrêt)'; }
 };
 $('btnCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('log').innerText); log('in', 'Journal copié'); }catch{ log('er', 'Copie impossible'); } };
 $('btnClear').onclick = () => { $('log').textContent = ''; };
