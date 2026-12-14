@@ -1,7 +1,7 @@
 /* ROUTIA — service worker : l'app s'ouvre même sans réseau.
    Change VERSION à chaque mise en ligne pour forcer la mise à jour. */
-const VERSION = 'routia-v9.0';
-const SHELL = ['./', 'index.html', 'config.js', 'common.js', 'metiers.js', 'rse.js', 'auto.js', 'notif.js', 'fuel.js', 'tomtom.js', 'spots.js',
+const VERSION = 'routia-v10.0';
+const SHELL = ['./', 'index.html', 'config.js', 'common.js', 'metiers.js', 'auth.js', 'rse.js', 'auto.js', 'notif.js', 'fuel.js', 'tomtom.js', 'spots.js',
   'stats.html', 'chrono.html', 'paie.html', 'chrono-mini.html', 'alertes.html', 'mission.html', 'carburant.html', 'services.html', 'carte.html', 'itineraire.html',
   'agents.html', 'sante.html', 'communaute.html', 'sources.html', 'cgu.html', 'legal.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/badge.png'];
 

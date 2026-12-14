@@ -3,10 +3,15 @@
    1) Proxy IA : garde la clé Anthropic côté serveur.
    2) Emplacements signalés par les chauffeurs (partagés entre tous).
    3) v9.0 : lecture de bulletin de paie / récap d'heures en photo (/paie), rien n'est gardé.
+   4) v10 : comptes chauffeurs (inscription, connexion, profil, sauvegarde de l'historique du chrono).
+      Le mot de passe est transformé dans l'appli (PBKDF2) avant l'envoi : le serveur ne le voit jamais.
 
    Réglages Cloudflare (Settings) :
      Variables  : ANTHROPIC_API_KEY (Secret) — ALLOWED_ORIGIN (Text, optionnel) — MODEL (optionnel)
      Bindings   : KV namespace, nom de variable « SPOTS » (pour les signalements)
+                  D1 database, nom de variable « DB » (comptes, sessions)
+     Option     : LAUNCHED = 1 une fois l'appli publique et les abonnements lancés (les comptes créés
+                  avant n'ont pas ce drapeau : ils gardent la gratuité à vie promise aux testeurs)
 ═══════════════════════════════════════════════════════ */
 
 const MAX_MESSAGES = 12;
@@ -31,8 +36,8 @@ function allowedList(env) {
 function cors(origin, list) {
   return {
     ...(list.includes(origin) ? { 'Access-Control-Allow-Origin': origin } : {}),
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
@@ -245,6 +250,141 @@ async function paie(request, env, headers, ip) {
   return json(res, 200, { ...headers, 'Cache-Control': 'no-store' });
 }
 
+/* ── v10 : comptes chauffeurs ──
+   Le mot de passe est dérivé dans l'appli (PBKDF2, 150 000 tours) : le serveur reçoit 64 caractères hexa,
+   y ajoute un sel aléatoire et ne garde que l'empreinte SHA-256. Sessions : jeton aléatoire, seule son empreinte est gardée. */
+const SESSION_DAYS = 90, MAX_SESSIONS = 8, MAX_FAILS = 8, LOCK_MS = 15 * 60000, SYNC_MAX = 60000;
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const rnd = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+function safeEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+const okEmail = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
+const okKey = p => typeof p === 'string' && /^[0-9a-f]{64}$/.test(p);
+const pubUser = u => ({ email: u.email, name: u.name, spec: u.spec, region: u.region, founder: !!u.founder, created: u.created });
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+async function newSession(env, email) {
+  const t = rnd(32), now = Date.now();
+  await env.DB.prepare('DELETE FROM sessions WHERE exp < ?').bind(now).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE email = ? AND th NOT IN (SELECT th FROM sessions WHERE email = ? ORDER BY exp DESC LIMIT ?)').bind(email, email, MAX_SESSIONS - 1).run();
+  await env.DB.prepare('INSERT INTO sessions (th, email, exp) VALUES (?, ?, ?)').bind(await sha256(t), email, now + SESSION_DAYS * 86400000).run();
+  return t;
+}
+async function sessionOf(request, env) {
+  const m = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.get('Authorization') || '');
+  if (!m) return null;
+  const row = await env.DB.prepare('SELECT email, exp FROM sessions WHERE th = ?').bind(await sha256(m[1])).first();
+  return row && row.exp > Date.now() ? { email: row.email, th: await sha256(m[1]) } : null;
+}
+const getUser = (env, email) => env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+
+/* Historique du chrono : { mon: { 'AAAA-MM-JJ': { d, w, a, x? } } } — on garde le jour le plus rempli */
+function cleanSync(raw) {
+  const out = { mon: {} };
+  const mon = raw && typeof raw === 'object' && raw.mon && typeof raw.mon === 'object' ? raw.mon : {};
+  const lim = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
+  Object.keys(mon).slice(0, 460).forEach(k => {
+    const v = mon[k]; if (!DAY.test(k) || k < lim || !v || typeof v !== 'object') return;
+    const n = x => { x = Math.round(+x); return isFinite(x) && x >= 0 && x <= 86400 ? x : 0; };
+    const o = { d: n(v.d), w: n(v.w), a: n(v.a) }; if (n(v.x)) o.x = n(v.x);
+    out.mon[k] = o;
+  });
+  return out;
+}
+const dayTotal = v => (v.d || 0) + (v.w || 0) + (v.a || 0) + (v.x || 0);
+function mergeSync(a, b) {
+  const out = { mon: { ...a.mon } };
+  Object.keys(b.mon).forEach(k => { if (!out.mon[k] || dayTotal(b.mon[k]) > dayTotal(out.mon[k])) out.mon[k] = b.mon[k]; });
+  return out;
+}
+const readSync = u => { try { return cleanSync(JSON.parse(u.sync || '{}')); } catch { return { mon: {} }; } };
+
+async function checkPw(env, user, key) {
+  return safeEq(await sha256(key + ':' + user.salt), user.pwh);
+}
+
+async function accounts(request, env, headers, ip, url) {
+  if (!env.DB) return json({ error: 'Comptes non activés (base « DB » manquante)' }, 503, headers);
+  const path = url.pathname;
+  const body = async () => { try { return await request.json(); } catch { return null; } };
+  const bad = (m, c = 400) => json({ error: m }, c, headers);
+
+  if (path === '/auth/signup' && request.method === 'POST') {
+    if (limited('signup:' + ip, 10, 3600000)) return bad('Trop de créations de compte, réessaie plus tard', 429);
+    const b = await body(); if (!b) return bad('Requête invalide');
+    const email = String(b.email || '').trim().toLowerCase(), name = clean(b.name, 40);
+    if (!okEmail(email)) return bad('Adresse email invalide');
+    if (!name) return bad('Indique ton prénom');
+    if (!okKey(b.pw)) return bad('Mot de passe invalide');
+    if (await getUser(env, email)) return bad('Un compte existe déjà avec cet email. Connecte-toi.', 409);
+    const salt = rnd(16), now = Date.now(), sync = cleanSync(b.sync);
+    await env.DB.prepare('INSERT INTO users (email, name, spec, region, salt, pwh, founder, created, sync, sync_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(email, name, clean(b.spec, 120), clean(b.region, 60), salt, await sha256(b.pw + ':' + salt), env.LAUNCHED === '1' ? 0 : 1, now, JSON.stringify(sync), now).run();
+    const user = await getUser(env, email);
+    return json({ token: await newSession(env, email), user: pubUser(user), sync }, 201, { ...headers, 'Cache-Control': 'no-store' });
+  }
+
+  if (path === '/auth/login' && request.method === 'POST') {
+    if (limited('login:' + ip, 40, 600000)) return bad('Trop d\'essais, réessaie dans quelques minutes', 429);
+    const b = await body(); if (!b) return bad('Requête invalide');
+    const email = String(b.email || '').trim().toLowerCase();
+    if (!okEmail(email) || !okKey(b.pw)) return bad('Email ou mot de passe incorrect', 401);
+    const user = await getUser(env, email);
+    if (!user) { await sha256(b.pw + ':x'); return bad('Email ou mot de passe incorrect', 401); }
+    if (user.locked_until > Date.now()) return bad('Trop d\'essais. Réessaie dans 15 minutes.', 429);
+    if (!(await checkPw(env, user, b.pw))) {
+      const fails = (user.fails || 0) + 1;
+      await env.DB.prepare('UPDATE users SET fails = ?, locked_until = ? WHERE email = ?').bind(fails >= MAX_FAILS ? 0 : fails, fails >= MAX_FAILS ? Date.now() + LOCK_MS : 0, email).run();
+      return bad('Email ou mot de passe incorrect', 401);
+    }
+    await env.DB.prepare('UPDATE users SET fails = 0, locked_until = 0 WHERE email = ?').bind(email).run();
+    return json({ token: await newSession(env, email), user: pubUser(user), sync: readSync(user) }, 200, { ...headers, 'Cache-Control': 'no-store' });
+  }
+
+  const ses = await sessionOf(request, env);
+  if (!ses) return bad('Session expirée, reconnecte-toi', 401);
+  const user = await getUser(env, ses.email);
+  if (!user) return bad('Compte introuvable', 401);
+  const noStore = { ...headers, 'Cache-Control': 'no-store' };
+
+  if (path === '/auth/logout' && request.method === 'POST') {
+    await env.DB.prepare('DELETE FROM sessions WHERE th = ?').bind(ses.th).run();
+    return json({ ok: true }, 200, noStore);
+  }
+  if (path === '/me' && request.method === 'GET') return json({ user: pubUser(user), sync: readSync(user) }, 200, noStore);
+  if (path === '/me' && request.method === 'PUT') {
+    const b = await body(); if (!b) return bad('Requête invalide');
+    const name = clean(b.name, 40) || user.name;
+    await env.DB.prepare('UPDATE users SET name = ?, spec = ?, region = ? WHERE email = ?').bind(name, clean(b.spec, 120), clean(b.region, 60), ses.email).run();
+    return json({ user: pubUser(await getUser(env, ses.email)) }, 200, noStore);
+  }
+  if (path === '/sync' && request.method === 'PUT') {
+    if (limited('sync:' + ses.email, 30, 3600000)) return bad('Trop de sauvegardes, réessaie plus tard', 429);
+    const b = await body(); if (!b) return bad('Requête invalide');
+    const merged = mergeSync(readSync(user), cleanSync(b));
+    const txt = JSON.stringify(merged);
+    if (txt.length > SYNC_MAX) return bad('Historique trop gros', 413);
+    await env.DB.prepare('UPDATE users SET sync = ?, sync_at = ? WHERE email = ?').bind(txt, Date.now(), ses.email).run();
+    return json({ sync: merged }, 200, noStore);
+  }
+  if (path === '/auth/password' && request.method === 'POST') {
+    const b = await body(); if (!b || !okKey(b.pw) || !okKey(b.newpw)) return bad('Mot de passe invalide');
+    if (!(await checkPw(env, user, b.pw))) return bad('Mot de passe actuel incorrect', 401);
+    const salt = rnd(16);
+    await env.DB.prepare('UPDATE users SET salt = ?, pwh = ? WHERE email = ?').bind(salt, await sha256(b.newpw + ':' + salt), ses.email).run();
+    await env.DB.prepare('DELETE FROM sessions WHERE email = ? AND th != ?').bind(ses.email, ses.th).run();
+    return json({ ok: true }, 200, noStore);
+  }
+  if (path === '/auth/delete' && request.method === 'POST') {
+    const b = await body(); if (!b || !okKey(b.pw)) return bad('Mot de passe invalide');
+    if (!(await checkPw(env, user, b.pw))) return bad('Mot de passe incorrect', 401);
+    await env.DB.prepare('DELETE FROM sessions WHERE email = ?').bind(ses.email).run();
+    await env.DB.prepare('DELETE FROM users WHERE email = ?').bind(ses.email).run();
+    return json({ ok: true }, 200, noStore);
+  }
+  return bad('Route inconnue', 404);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
@@ -262,6 +402,7 @@ export default {
       if (request.method === 'POST' && url.pathname === '/spots/vote') return spotsVote(request, env, headers, ip);
       return json({ error: 'Route inconnue' }, 404, headers);
     }
+    if (url.pathname.startsWith('/auth/') || url.pathname === '/me' || url.pathname === '/sync') return accounts(request, env, headers, ip, url);
     if (request.method === 'POST' && url.pathname === '/paie') return paie(request, env, headers, ip);
     if (request.method === 'POST' && url.pathname === '/') return ai(request, env, headers, ip);
     return json({ error: 'Méthode non autorisée' }, 405, headers);

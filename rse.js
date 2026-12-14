@@ -180,6 +180,16 @@ window.RSE = (() => {
     }
     const monLimit = dayKey(new Date(Date.now() - 400 * 86400000));
     Object.keys(s.mon || {}).forEach(k => { if (k < monLimit) delete s.mon[k]; });
+    // v10 : jours récupérés depuis le compte en ligne (téléphone neuf) : le jour le plus rempli gagne
+    try {
+      const ib = JSON.parse(localStorage.getItem('routia_mon_inbox') || 'null');
+      if (ib && typeof ib === 'object') {
+        const tt = v => (v.d || 0) + (v.w || 0) + (v.a || 0) + (v.x || 0);
+        s.mon = s.mon || {};
+        Object.keys(ib).forEach(k => { if (k >= monLimit && (!s.mon[k] || tt(ib[k]) > tt(s.mon[k]))) s.mon[k] = ib[k]; });
+        localStorage.removeItem('routia_mon_inbox');
+      }
+    } catch {}
     rebuild(s);
     save(s);
     return s;

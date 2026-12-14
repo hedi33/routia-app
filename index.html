@@ -163,10 +163,12 @@
       <select id="su-spec"></select>
     </div>
     <div class="field"><label>Région</label><input id="su-region" placeholder="Ex : Nouvelle-Aquitaine"></div>
+    <div class="field"><label>🔒 Mot de passe (8 caractères minimum)</label><input id="su-pw" type="password" autocomplete="new-password" placeholder="Ton mot de passe"></div>
+    <div class="field"><label>Confirme le mot de passe</label><input id="su-pw2" type="password" autocomplete="new-password" placeholder="Le même mot de passe"></div>
     <div class="err" id="su-err"></div>
-    <button class="btn btn-amber" onclick="signup()">C'EST PARTI</button>
+    <button class="btn btn-amber" id="su-btn" onclick="signup()">C'EST PARTI</button>
     <button class="btn btn-ghost" onclick="go('login')">DÉJÀ INSCRIT ? <span>SE CONNECTER</span></button>
-    <p class="note">Ton profil est enregistré sur ce téléphone.<br>
+    <p class="note">Ton compte est enregistré en ligne : tu retrouves ton profil et ton historique sur un autre téléphone. Ton mot de passe n'est jamais envoyé en clair.<br>
       <a href="#" onclick="openPage('confidentialite','CONFIDENTIALITÉ');return false">Politique de confidentialité</a></p>
   </div>
 </section>
@@ -178,9 +180,26 @@
     <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
     <h2>Connexion</h2>
     <div class="field"><label>📧 Email</label><input id="li-email" type="email" autocomplete="email" placeholder="ton@email.fr"></div>
+    <div class="field"><label>🔒 Mot de passe</label><input id="li-pw" type="password" autocomplete="current-password" placeholder="Ton mot de passe"></div>
     <div class="err" id="li-err"></div>
-    <button class="btn btn-amber" onclick="login()">SE CONNECTER</button>
+    <button class="btn btn-amber" id="li-btn" onclick="login()">SE CONNECTER</button>
     <button class="btn btn-ghost" onclick="go('signup')">PAS ENCORE INSCRIT ? <span>CRÉER UN COMPTE</span></button>
+  </div>
+</section>
+
+<!-- ═════════ SÉCURISER MON COMPTE (profils créés avant la v10) ═════════ -->
+<section id="s-migrate" class="screen hidden">
+  <div class="form">
+    <div class="logo"><b>ROUT</b><i>IA</i></div>
+    <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
+    <h2>Sécurise ton compte</h2>
+    <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Ton profil est maintenant sauvegardé en ligne. Choisis un mot de passe : tu pourras retrouver ton profil et ton historique si tu changes de téléphone. Tu gardes tous tes avantages de testeur.</p>
+    <div class="field"><label>📧 Email</label><input id="mg-email" type="email" readonly></div>
+    <div class="field"><label>🔒 Mot de passe (8 caractères minimum)</label><input id="mg-pw" type="password" autocomplete="new-password" placeholder="Ton mot de passe"></div>
+    <div class="field"><label>Confirme le mot de passe</label><input id="mg-pw2" type="password" autocomplete="new-password" placeholder="Le même mot de passe"></div>
+    <div class="err" id="mg-err"></div>
+    <button class="btn btn-amber" id="mg-btn" onclick="migrate()">SÉCURISER MON COMPTE</button>
+    <button class="btn btn-ghost" onclick="startApp()">PLUS TARD</button>
   </div>
 </section>
 
@@ -272,6 +291,7 @@
 
 <script src="config.js"></script>
 <script src="metiers.js"></script>
+<script src="auth.js"></script>
 <script>
 const C = window.ROUTIA_CONFIG;
 document.getElementById('su-spec').innerHTML = METIERS.map(g => `<optgroup label="${g.g}">` + g.items.map(([l]) => `<option>${l}</option>`).join('') + '</optgroup>').join('');
@@ -285,7 +305,7 @@ const store = {
 };
 
 /* ── Navigation entre écrans d'entrée ── */
-const SCREENS = ['welcome','signup','login'];
+const SCREENS = ['welcome','signup','login','migrate'];
 function go(name){
   SCREENS.forEach(s => $('s-'+s).classList.toggle('hidden', s !== name));
   $('app').classList.add('hidden');
@@ -294,32 +314,88 @@ function go(name){
 /* ── Profil ── */
 function validEmail(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e); }
 
-function signup(){
+const MIN_PW = 8;
+function busy(btnId, on, label){ const b = $(btnId); if (!b) return; b.disabled = on; if (label) b.textContent = on ? 'UN INSTANT…' : label; }
+
+async function signup(){
   const name = $('su-name').value.trim();
   const email = $('su-email').value.trim().toLowerCase();
+  const pw = $('su-pw').value;
+  $('su-err').textContent = '';
   if (!name) return $('su-err').textContent = 'Indique ton prénom.';
   if (!validEmail(email)) return $('su-err').textContent = 'Adresse email invalide.';
-  const user = { name, email, spec: $('su-spec').value, region: $('su-region').value.trim(), created: Date.now() };
-  const accounts = store.get('routia_accounts') || {};
-  accounts[email] = user;
-  store.set('routia_accounts', accounts);
-  store.set('routia_user', user);
+  if (pw.length < MIN_PW) return $('su-err').textContent = 'Mot de passe : 8 caractères minimum.';
+  if (pw !== $('su-pw2').value) return $('su-err').textContent = 'Les deux mots de passe sont différents.';
+  busy('su-btn', true, "C'EST PARTI");
+  const r = await ROUTIA_AUTH.signup({ name, email, spec: $('su-spec').value, region: $('su-region').value.trim(), password: pw });
+  busy('su-btn', false, "C'EST PARTI");
+  if (!r.ok) return $('su-err').textContent = r.error;
   startApp();
 }
 
-function login(){
+async function login(){
   const email = $('li-email').value.trim().toLowerCase();
+  const pw = $('li-pw').value;
+  $('li-err').textContent = '';
   if (!validEmail(email)) return $('li-err').textContent = 'Adresse email invalide.';
-  const accounts = store.get('routia_accounts') || {};
-  if (!accounts[email]) return $('li-err').textContent = 'Aucun profil avec cet email sur ce téléphone. Crée ton compte.';
-  store.set('routia_user', accounts[email]);
+  if (!pw) return $('li-err').textContent = 'Indique ton mot de passe.';
+  busy('li-btn', true, 'SE CONNECTER');
+  const r = await ROUTIA_AUTH.login(email, pw);
+  busy('li-btn', false, 'SE CONNECTER');
+  if (!r.ok) return $('li-err').textContent = r.error;
   startApp();
 }
 
-function logout(){
-  store.del('routia_user');
+/* Profil créé avant la v10 (sans mot de passe) : on le met en ligne avec un mot de passe */
+async function migrate(){
+  const u = store.get('routia_user') || {};
+  const pw = $('mg-pw').value;
+  $('mg-err').textContent = '';
+  if (pw.length < MIN_PW) return $('mg-err').textContent = 'Mot de passe : 8 caractères minimum.';
+  if (pw !== $('mg-pw2').value) return $('mg-err').textContent = 'Les deux mots de passe sont différents.';
+  busy('mg-btn', true, 'SÉCURISER MON COMPTE');
+  const r = await ROUTIA_AUTH.signup({ name: u.name || 'Routier', email: u.email, spec: u.spec || '', region: u.region || '', password: pw });
+  busy('mg-btn', false, 'SÉCURISER MON COMPTE');
+  if (r.ok) return startApp();
+  if (r.status === 409) { $('li-email').value = u.email; go('login'); return $('li-err').textContent = 'Un compte existe déjà avec cet email : connecte-toi avec ton mot de passe.'; }
+  $('mg-err').textContent = r.error;
+}
+
+async function logout(){
   closeSheet();
+  try { await ROUTIA_AUTH.logout(); } catch {}
+  store.del('routia_user');
   go('welcome');
+}
+
+/* Changer le mot de passe / supprimer le compte */
+function pwSheet(mode){
+  closeSheet();
+  const del = mode === 'delete';
+  const s = document.createElement('div');
+  s.className = 'sheet'; s.id = 'sheet';
+  s.onclick = e => { if (e.target === s) closeSheet(); };
+  s.innerHTML = `<div class="card">
+      <h3>${del ? 'Supprimer mon compte' : 'Changer mon mot de passe'}</h3>
+      <p>${del ? 'Ton profil et ton historique en ligne seront effacés définitivement. Cette action est irréversible.' : 'Les autres appareils seront déconnectés.'}</p>
+      <div class="field"><label>Mot de passe actuel</label><input id="pw-old" type="password" autocomplete="current-password"></div>
+      ${del ? '' : '<div class="field"><label>Nouveau mot de passe (8 caractères minimum)</label><input id="pw-new" type="password" autocomplete="new-password"></div>'}
+      <div class="err" id="pw-err"></div>
+      <button class="item ${del ? 'danger' : ''}" id="pw-btn">${del ? '🗑 SUPPRIMER DÉFINITIVEMENT' : 'ENREGISTRER'}</button>
+      <button class="item" onclick="closeSheet()">Annuler</button>
+    </div>`;
+  document.body.appendChild(s);
+  $('pw-btn').onclick = async () => {
+    const old = $('pw-old').value; $('pw-err').textContent = '';
+    if (!old) return $('pw-err').textContent = 'Indique ton mot de passe actuel.';
+    if (!del && $('pw-new').value.length < MIN_PW) return $('pw-err').textContent = 'Nouveau mot de passe : 8 caractères minimum.';
+    $('pw-btn').disabled = true;
+    const r = del ? await ROUTIA_AUTH.deleteAccount(old) : await ROUTIA_AUTH.changePassword(old, $('pw-new').value);
+    $('pw-btn').disabled = false;
+    if (!r.ok) return $('pw-err').textContent = r.error;
+    if (del) { store.del('routia_user'); store.set('routia_accounts', {}); closeSheet(); go('welcome'); }
+    else { closeSheet(); }
+  };
 }
 
 /* ── Chargement paresseux des pages intégrées ── */
@@ -381,7 +457,9 @@ function openProfile(){
       <button class="item" onclick="closeSheet();openPage('confidentialite','CONFIDENTIALITÉ')">🔒 Politique de confidentialité</button>
       <button class="item" onclick="closeSheet();openPage('sources','SOURCES OFFICIELLES')">📚 Sources officielles</button>
       <button class="item" onclick="closeSheet();openPage('cgu','CONDITIONS D\'UTILISATION')">📄 Conditions d'utilisation</button>
-      <button class="item" onclick="closeSheet();openPage('suppression','SUPPRESSION DU COMPTE')">🗑 Supprimer mon compte</button>
+      <button class="item" onclick="closeSheet();openPage('suppression','SUPPRESSION DU COMPTE')">🌐 Page web de suppression du compte</button>
+      <button class="item" onclick="pwSheet('change')">🔑 Changer mon mot de passe</button>
+      <button class="item danger" onclick="pwSheet('delete')">🗑 Supprimer mon compte et mes données</button>
       <button class="item danger" onclick="logout()">⎋ Se déconnecter</button>
     </div>`;
   s.querySelector('h3').textContent = u.name || 'Profil';
@@ -391,7 +469,7 @@ function openProfile(){
   sel.innerHTML = METIERS.map(g => `<optgroup label="${g.g}">` + g.items.map(([l]) => `<option>${l}</option>`).join('') + '</optgroup>').join('');
   sel.value = u.spec;
   sel.onchange = () => {
-    u.spec = sel.value; store.set('routia_user', u);
+    u.spec = sel.value; store.set('routia_user', u); ROUTIA_AUTH.saveProfile(u);
     const acc = store.get('routia_accounts') || {}; if (acc[u.email]) { acc[u.email].spec = u.spec; store.set('routia_accounts', acc); }
     $('uspec').textContent = '🚛 ' + u.spec + (u.region ? ' · ' + u.region : '');
   };
@@ -442,6 +520,7 @@ function startApp(){
   $('avatar').textContent = u.name.charAt(0).toUpperCase();
   history.replaceState({}, ''); history.pushState({}, '');
   tab('accueil');
+  ROUTIA_AUTH.syncNow(true);
 }
 
 function updateOnline(){ $('offline').classList.toggle('hidden', navigator.onLine); }
@@ -449,7 +528,15 @@ window.addEventListener('online', updateOnline);
 window.addEventListener('offline', updateOnline);
 updateOnline();
 
-if (store.get('routia_user')) startApp(); else go('welcome');
+(function boot(){
+  const u = store.get('routia_user');
+  if (!u) return go('welcome');
+  if (ROUTIA_AUTH.hasToken()) return startApp();
+  /* Profil sans session : compte déjà en ligne -> connexion ; sinon (profil d'avant la v10) -> sécuriser le compte */
+  if (u.srv) { $('li-email').value = u.email || ''; return go('login'); }
+  $('mg-email').value = u.email || '';
+  go('migrate');
+})();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
