@@ -141,10 +141,26 @@ async function osm(url, headers, ctx) {
   return new Response(body, { status: 200, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'X-Cache': 'MISS' } });
 }
 
+/* ── Quota journalier par compte (les comptes « testeur / gratuit à vie » n'ont aucune limite) ── */
+const AI_DAILY = 80, PAIE_DAILY = 15;
+async function overQuota(request, env, kind, max) {
+  if (!env.DB) return false;
+  try {
+    const ses = await sessionOf(request, env); if (!ses) return false;
+    const u = await getUser(env, ses.email); if (!u || u.founder) return false;
+    const day = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare('INSERT INTO usage (email, day, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT(email, day, kind) DO UPDATE SET n = n + 1').bind(ses.email, day, kind).run();
+    const row = await env.DB.prepare('SELECT n FROM usage WHERE email = ? AND day = ? AND kind = ?').bind(ses.email, day, kind).first();
+    if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM usage WHERE day < ?').bind(new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)).run();
+    return !!row && row.n > max;
+  } catch { return false; }
+}
+
 /* ── Proxy IA ── */
 async function ai(request, env, headers, ip) {
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'Clé API non configurée' }, 500, headers);
   if (limited('ai:' + ip, RATE_LIMIT, 60000)) return json({ error: 'Trop de questions, patiente une minute' }, 429, headers);
+  if (await overQuota(request, env, 'ai', AI_DAILY)) return json({ error: 'Tu as atteint la limite de questions IA pour aujourd\'hui. Elle se renouvelle demain.' }, 429, headers);
   let body; try { body = await request.json(); } catch { return json({ error: 'Requête invalide' }, 400, headers); }
   const system = String(body.system || '').slice(0, 10000);
   const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-MAX_MESSAGES)
@@ -207,6 +223,7 @@ Règles :
 async function paie(request, env, headers, ip) {
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'Clé API non configurée' }, 500, headers);
   if (limited('paie:' + ip, PAIE_LIMIT, 3600000)) return json({ error: 'Trop de photos envoyées, réessaie dans une heure' }, 429, headers);
+  if (await overQuota(request, env, 'paie', PAIE_DAILY)) return json({ error: 'Limite de lectures de paie atteinte pour aujourd\'hui, réessaie demain.' }, 429, headers);
   let b; try { b = await request.json(); } catch { return json({ error: 'Requête invalide' }, 400, headers); }
   const imgs = (Array.isArray(b.images) ? b.images : []).slice(0, 2)
     .filter(i => i && typeof i.data === 'string' && i.data.length < PAIE_MAX_B64 && /^image\/(jpeg|png|webp)$/.test(i.type || ''));

@@ -370,7 +370,7 @@ async function send(){
   const ctx = await driverContext();
   try {
     const r = await fetch(PROXY, {
-      method:'POST', headers:{'Content-Type':'application/json'},
+      method:'POST', headers:Object.assign({'Content-Type':'application/json'}, (function(){ try{ const t = JSON.parse(localStorage.getItem('routia_token')); return t ? {Authorization:'Bearer '+t} : {}; }catch(e){ return {}; } })()),
       body: JSON.stringify({ system: agent.sys + COMMON + ctx, messages: history.slice(-12) }),
     });
     const data = await r.json().catch(() => ({}));

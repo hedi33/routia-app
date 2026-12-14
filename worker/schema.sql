@@ -22,3 +22,6 @@ CREATE INDEX IF NOT EXISTS sessions_email ON sessions(email);
 -- Mot de passe oublié (v10.1) : codes à usage unique, stockés hachés
 CREATE TABLE IF NOT EXISTS resets (th TEXT PRIMARY KEY, email TEXT NOT NULL, exp INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS resets_email ON resets(email);
+
+-- Quotas journaliers (v10.2)
+CREATE TABLE IF NOT EXISTS usage (email TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (email, day, kind));

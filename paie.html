@@ -318,7 +318,7 @@ async function onFile(inp) {
   const label = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Lecture en cours…'; msg.innerHTML = '';
   try {
     const data = await shrink(f);
-    const r = await fetch(PROXY + '/paie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images: [{ data, type: 'image/jpeg', kind }] }) });
+    const r = await fetch(PROXY + '/paie', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, (function(){ try{ var t = JSON.parse(localStorage.getItem('routia_token')); return t ? {Authorization:'Bearer '+t} : {}; }catch(e){ return {}; } })()), body: JSON.stringify({ images: [{ data, type: 'image/jpeg', kind }] }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
     const got = [];
