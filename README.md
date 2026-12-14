@@ -14,7 +14,9 @@ Publiée sur Netlify (`routia-app.netlify.app`) et sur le Play Store (package `c
 Envoyer le contenu du dépôt sur Netlify (glisser-déposer ou lien GitHub), après avoir remis la clé TomTom.
 
 ## Côté serveur
-Le proxy IA est un Worker Cloudflare (`routia-ia`). Son code sera ajouté dans `worker/`.
+Le proxy IA est un Worker Cloudflare (`routia-ia`, URL `routia-ia.rabhihedi3.workers.dev`) : code dans `worker/worker.js`, identique à la version en ligne au 14 déc. 2026.
+Il a besoin du secret `ANTHROPIC_API_KEY` (jamais dans le dépôt), d'un espace KV nommé `SPOTS`, et en option de `ALLOWED_ORIGIN` et `MODEL`.
+Prochaine étape prévue : comptes utilisateurs côté serveur.
 
 ## Limites connues de cette sauvegarde (14 déc. 2026)
 - `_redirects` du site n'est pas dans le dépôt : il contient une règle liée à `assetlinks.json`, à recréer si besoin.
