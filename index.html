@@ -183,7 +183,34 @@
     <div class="field"><label>🔒 Mot de passe</label><input id="li-pw" type="password" autocomplete="current-password" placeholder="Ton mot de passe"></div>
     <div class="err" id="li-err"></div>
     <button class="btn btn-amber" id="li-btn" onclick="login()">SE CONNECTER</button>
+    <button class="btn btn-ghost" onclick="forgotOpen()">MOT DE PASSE OUBLIÉ ?</button>
     <button class="btn btn-ghost" onclick="go('signup')">PAS ENCORE INSCRIT ? <span>CRÉER UN COMPTE</span></button>
+  </div>
+</section>
+
+<!-- ═════════ MOT DE PASSE OUBLIÉ ═════════ -->
+<section id="s-forgot" class="screen hidden">
+  <div class="form">
+    <div class="logo"><b>ROUT</b><i>IA</i></div>
+    <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
+    <h2>Mot de passe oublié</h2>
+    <div id="fg-step1">
+      <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Indique l'email de ton compte. Un code de réinitialisation est généré (valable 30 minutes).</p>
+      <div class="field"><label>📧 Email</label><input id="fg-email" type="email" autocomplete="email" placeholder="ton@email.fr"></div>
+      <div class="err" id="fg-err1"></div>
+      <button class="btn btn-amber" id="fg-btn1" onclick="forgotSend()">RECEVOIR LE CODE</button>
+      <button class="btn btn-ghost" onclick="$('fg-step1').classList.add('hidden');$('fg-step2').classList.remove('hidden')">J'AI DÉJÀ UN CODE</button>
+    </div>
+    <div id="fg-step2" class="hidden">
+      <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Saisis le code reçu (8 caractères) et choisis ton nouveau mot de passe.</p>
+      <div class="field"><label>📧 Email</label><input id="fg-email2" type="email" autocomplete="email" placeholder="ton@email.fr"></div>
+      <div class="field"><label>🔑 Code</label><input id="fg-code" type="text" autocapitalize="characters" autocomplete="one-time-code" maxlength="12" placeholder="ABCD2345"></div>
+      <div class="field"><label>🔒 Nouveau mot de passe (8 caractères minimum)</label><input id="fg-pw" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>Confirme le mot de passe</label><input id="fg-pw2" type="password" autocomplete="new-password"></div>
+      <div class="err" id="fg-err2"></div>
+      <button class="btn btn-amber" id="fg-btn2" onclick="forgotReset()">CHANGER MON MOT DE PASSE</button>
+    </div>
+    <button class="btn btn-ghost" onclick="go('login')">← RETOUR À LA CONNEXION</button>
   </div>
 </section>
 
@@ -305,7 +332,7 @@ const store = {
 };
 
 /* ── Navigation entre écrans d'entrée ── */
-const SCREENS = ['welcome','signup','login','migrate'];
+const SCREENS = ['welcome','signup','login','migrate','forgot'];
 function go(name){
   SCREENS.forEach(s => $('s-'+s).classList.toggle('hidden', s !== name));
   $('app').classList.add('hidden');
@@ -344,6 +371,40 @@ async function login(){
   busy('li-btn', false, 'SE CONNECTER');
   if (!r.ok) return $('li-err').textContent = r.error;
   startApp();
+}
+
+function forgotOpen(){
+  $('fg-email').value = $('li-email').value; $('fg-email2').value = $('li-email').value;
+  $('fg-err1').textContent = ''; $('fg-err2').textContent = '';
+  $('fg-step1').classList.remove('hidden'); $('fg-step2').classList.add('hidden');
+  go('forgot');
+}
+async function forgotSend(){
+  const email = $('fg-email').value.trim().toLowerCase();
+  $('fg-err1').textContent = '';
+  if (!validEmail(email)) return $('fg-err1').textContent = 'Adresse email invalide.';
+  busy('fg-btn1', true, 'RECEVOIR LE CODE');
+  const r = await ROUTIA_AUTH.forgot(email);
+  busy('fg-btn1', false, 'RECEVOIR LE CODE');
+  if (!r.ok) return $('fg-err1').textContent = r.error;
+  $('fg-email2').value = email;
+  $('fg-step1').classList.add('hidden'); $('fg-step2').classList.remove('hidden');
+  $('fg-err2').style.color = '#6BD08A'; $('fg-err2').textContent = 'Demande envoyée. Saisis le code dès que tu l\'as reçu.';
+}
+async function forgotReset(){
+  const email = $('fg-email2').value.trim().toLowerCase(), code = $('fg-code').value.trim(), pw = $('fg-pw').value;
+  const e = $('fg-err2'); e.style.color = ''; e.textContent = '';
+  if (!validEmail(email)) return e.textContent = 'Adresse email invalide.';
+  if (code.replace(/[^A-Za-z0-9]/g,'').length !== 8) return e.textContent = 'Le code fait 8 caractères.';
+  if (pw.length < MIN_PW) return e.textContent = 'Mot de passe : 8 caractères minimum.';
+  if (pw !== $('fg-pw2').value) return e.textContent = 'Les deux mots de passe sont différents.';
+  busy('fg-btn2', true, 'CHANGER MON MOT DE PASSE');
+  const r = await ROUTIA_AUTH.reset(email, code, pw);
+  if (!r.ok) { busy('fg-btn2', false, 'CHANGER MON MOT DE PASSE'); return e.textContent = r.error; }
+  const l = await ROUTIA_AUTH.login(email, pw);
+  busy('fg-btn2', false, 'CHANGER MON MOT DE PASSE');
+  if (l.ok) return startApp();
+  $('li-email').value = email; go('login'); $('li-err').textContent = 'Mot de passe changé : connecte-toi.';
 }
 
 /* Profil créé avant la v10 (sans mot de passe) : on le met en ligne avec un mot de passe */

@@ -341,6 +341,47 @@ async function accounts(request, env, headers, ip, url) {
     return json({ token: await newSession(env, email), user: pubUser(user), sync: readSync(user) }, 200, { ...headers, 'Cache-Control': 'no-store' });
   }
 
+  /* ── Mot de passe oublié : code à 8 caractères, valable 30 min, 5 essais ── */
+  if (path === '/auth/forgot' && request.method === 'POST') {
+    if (limited('forgot:' + ip, 10, 3600000)) return bad('Trop de demandes, réessaie plus tard', 429);
+    const b = await body(); if (!b) return bad('Requête invalide');
+    const email = String(b.email || '').trim().toLowerCase();
+    if (!okEmail(email)) return bad('Adresse email invalide');
+    if (!env.RESEND_KEY) return bad('Envoi des e-mails non activé pour le moment. Contacte le support.', 503);
+    const user = await getUser(env, email);
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM resets WHERE email = ? AND exp > ?').bind(email, Date.now() + 1800000 - 3600000).first();
+    if (user && (!recent || recent.n < 3)) {
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(8));
+      const code = [...r].map(x => A[x % A.length]).join('');
+      await env.DB.prepare('DELETE FROM resets WHERE exp < ?').bind(Date.now()).run();
+      await env.DB.prepare('INSERT INTO resets (th, email, exp, tries) VALUES (?, ?, ?, 0)').bind(await sha256(email + ':' + code), email, Date.now() + 1800000).run();
+      const to = env.MAIL_TO_USERS === '1' ? email : (env.MAIL_TO || 'hedirabhipro@gmail.com');
+      const html = '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Demande de nouveau mot de passe ROUTIA pour <b>' + email.replace(/[<>&]/g, '') + '</b> (' + clean(user.name, 40).replace(/[<>&]/g, '') + ').</p><p>Code : <b style="font-size:22px;letter-spacing:3px">' + code + '</b></p><p>Il est valable 30 minutes. Dans l\'appli : Connexion → « Mot de passe oublié ? » → saisis l\'e-mail, ce code et ton nouveau mot de passe.</p><p style="color:#888">Si tu n\'as rien demandé, ignore ce message : ton mot de passe ne change pas.</p></div>';
+      try {
+        await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: env.MAIL_FROM || 'ROUTIA <onboarding@resend.dev>', to: [to], subject: 'ROUTIA — code de réinitialisation du mot de passe', html }) });
+      } catch {}
+    }
+    return json({ ok: true }, 200, headers);
+  }
+  if (path === '/auth/reset' && request.method === 'POST') {
+    if (limited('reset:' + ip, 20, 3600000)) return bad('Trop d\'essais, réessaie plus tard', 429);
+    const b = await body(); if (!b) return bad('Requête invalide');
+    const email = String(b.email || '').trim().toLowerCase(), code = String(b.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!okEmail(email) || code.length !== 8 || !okKey(b.newpw)) return bad('Informations invalides');
+    const row = await env.DB.prepare('SELECT th, exp, tries FROM resets WHERE email = ? AND exp > ? ORDER BY exp DESC LIMIT 1').bind(email, Date.now()).first();
+    if (!row || row.tries >= 5) return bad('Code expiré ou invalide. Redemande un code.', 401);
+    if (!safeEq(await sha256(email + ':' + code), row.th)) {
+      await env.DB.prepare('UPDATE resets SET tries = tries + 1 WHERE th = ?').bind(row.th).run();
+      return bad('Code incorrect', 401);
+    }
+    const salt = rnd(16);
+    await env.DB.prepare('UPDATE users SET salt = ?, pwh = ?, fails = 0, locked_until = 0 WHERE email = ?').bind(salt, await sha256(b.newpw + ':' + salt), email).run();
+    await env.DB.prepare('DELETE FROM sessions WHERE email = ?').bind(email).run();
+    await env.DB.prepare('DELETE FROM resets WHERE email = ?').bind(email).run();
+    return json({ ok: true }, 200, headers);
+  }
+
   const ses = await sessionOf(request, env);
   if (!ses) return bad('Session expirée, reconnecte-toi', 401);
   const user = await getUser(env, ses.email);

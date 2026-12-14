@@ -66,6 +66,15 @@
     const res = await call('POST', '/auth/signup', { email, name: p.name, spec: p.spec, region: p.region, pw: await key(p.password, email), sync: { mon: localMon() } });
     return res.ok ? { ok: true, user: accept(res, email) } : { ok: false, status: res.status, error: res.data.error || 'Erreur' };
   }
+  async function forgot(emailRaw) {
+    const res = await call('POST', '/auth/forgot', { email: emailRaw.trim().toLowerCase() });
+    return res.ok ? { ok: true } : { ok: false, status: res.status, error: res.data.error || 'Erreur' };
+  }
+  async function reset(emailRaw, code, password) {
+    const email = emailRaw.trim().toLowerCase();
+    const res = await call('POST', '/auth/reset', { email, code, newpw: await key(password, email) });
+    return res.ok ? { ok: true } : { ok: false, status: res.status, error: res.data.error || 'Erreur' };
+  }
   async function login(emailRaw, password) {
     const email = emailRaw.trim().toLowerCase();
     const res = await call('POST', '/auth/login', { email, pw: await key(password, email) });
@@ -98,5 +107,5 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') syncNow(); });
   setInterval(() => syncNow(), 30 * 60000);
 
-  window.ROUTIA_AUTH = { signup, login, logout, changePassword, deleteAccount, saveProfile, syncNow, hasToken: () => !!st.get('routia_token') };
+  window.ROUTIA_AUTH = { forgot, reset, signup, login, logout, changePassword, deleteAccount, saveProfile, syncNow, hasToken: () => !!st.get('routia_token') };
 })();
