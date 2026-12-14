@@ -5,7 +5,7 @@ Publiée sur Netlify (`routia-app.netlify.app`) et sur le Play Store (package `c
 
 ## Contenu du dépôt
 - Les pages (`*.html`) et scripts (`rse.js`, `auto.js`, `notif.js`, `tomtom.js`…) sont à la racine, exactement comme déployés.
-- `config.js` : adresses et clés. **La clé TomTom est remplacée par `METTRE_LA_CLE_TOMTOM_ICI`** : ce dépôt est public. Remets la vraie clé uniquement dans la version déployée.
+- `config.js` : adresses et clés. La clé TomTom (gratuite) y figure telle que déployée : le dépôt étant public, elle est visible de tous, comme sur le site.
 - `sw.js` : service worker. Changer la ligne `VERSION = 'routia-vX.Y'` à chaque version pour que les téléphones se mettent à jour.
 - `.well-known/assetlinks.json` : lien avec l'appli Play Store. À garder dans chaque déploiement (sinon la barre d'adresse réapparaît).
 - `_headers` : en-têtes Netlify.

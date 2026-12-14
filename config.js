@@ -11,7 +11,7 @@ window.ROUTIA_CONFIG = {
 
   /* Clé TomTom (trafic en direct, parkings PL, garages, AS 24, carte).
      Récupère-la sur https://developer.tomtom.com → Dashboard → Keys, et colle-la entre les guillemets. */
-  TOMTOM_KEY: 'METTRE_LA_CLE_TOMTOM_ICI',
+  TOMTOM_KEY: '362sIU0SYsjmLDIdclwtBT5atfEjpzay',
 
   PAGES: {
     /* Pages incluses dans l'app */
