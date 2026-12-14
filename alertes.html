@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Alertes ROUTIA</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s2:#0C1220;--s3:#111928;--border:#1A2840;--amber:#FFAA00;--red:#FF3355;--yellow:#FFE000;--cyan:#00DFFF;--green:#00E87A;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A;--mono:'Courier New',monospace}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+  body{padding:10px 12px 14px}
+  body.compact{overflow:hidden}
+  @keyframes spin{to{transform:rotate(360deg)}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:10px;color:var(--textD)}
+  .live{display:flex;align-items:center;gap:5px;color:var(--green);font-weight:700;letter-spacing:.5px}
+  .live i{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.4s infinite}
+  .banner{border-radius:12px;padding:9px 11px;font-size:11px;line-height:1.45;margin-bottom:8px;border-left:3px solid}
+  .banner b{display:block;font-size:12px;margin-bottom:1px}
+  .inc{display:flex;gap:10px;align-items:flex-start;background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:9px 10px;margin-bottom:6px;text-decoration:none;color:var(--text)}
+  .inc.danger{border-color:#5A1A25;background:#14070B}
+  .inc.warn{border-color:#4A3A00}
+  .inc .ic{font-size:20px;line-height:1}
+  .inc .bd{flex:1;min-width:0}
+  .inc .t{font-size:12.5px;font-weight:800;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .road{font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:5px;background:#1A2840;color:var(--text)}
+  .road.a{background:#0A3A8A;color:#fff}
+  .inc .d{font-size:11px;color:var(--textD);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .inc .k{text-align:right;flex-shrink:0}
+  .inc .km{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--amber)}
+  .inc .dl{font-size:10px;color:var(--red);font-weight:700;margin-top:2px}
+  .ok{text-align:center;color:var(--green);font-size:12px;padding:12px;background:var(--s2);border:1px solid var(--border);border-radius:12px}
+  .msg{text-align:center;color:var(--textD);font-size:11.5px;padding:12px;line-height:1.5}
+  .sp{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--amber);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+  .links{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .links a,.links button{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:var(--s3);border:1px solid var(--border);border-radius:11px;color:var(--text);font-size:11px;font-weight:700;padding:9px 4px;font-family:inherit}
+  .links a.vinci{border-color:#6A5200;color:var(--amber)}
+  .more{width:100%;margin-top:2px;background:none;border:1px dashed var(--border);color:var(--textD);border-radius:11px;padding:8px;font-size:11px;font-family:inherit}
+  .filters{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}
+  .filters button{white-space:nowrap;background:var(--s2);border:1px solid var(--border);color:var(--textD);border-radius:20px;padding:5px 10px;font-size:11px;font-family:inherit}
+  .filters button.on{border-color:var(--amber);color:var(--amber)}
+</style>
+</head>
+<body>
+<div class="top"><span class="live"><i></i>EN DIRECT</span><span id="where">Localisation…</span></div>
+<div id="restr"></div>
+<div id="meteo"></div>
+<div class="filters" id="filters" style="display:none">
+  <button class="on" data-r="15">15 km</button><button data-r="30">30 km</button><button data-r="45">45 km</button><button data-m="1">Autoroutes</button>
+</div>
+<div id="list"><div class="msg"><span class="sp"></span></div></div>
+<div class="links">
+  <a class="vinci" href="https://radio.vinci-autoroutes.com" target="_blank" rel="noopener">📻 Radio VINCI 107.7</a>
+  <a href="https://www.bison-fute.gouv.fr/maintenant.html" target="_blank" rel="noopener">🦬 Bison Futé</a>
+</div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="tomtom.js"></script>
+<script>
+const compact = new URLSearchParams(location.search).has('compact');
+if (compact) document.body.classList.add('compact'); else document.getElementById('filters').style.display = 'flex';
+const $ = id => document.getElementById(id);
+let radius = compact ? 30 : 15, motorwayOnly = false, pos = null, lastFetchPos = null, data = [];
+
+/* ── Restrictions de circulation PL (> 7,5 t) ── */
+function easter(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return new Date(y,mo-1,da); }
+function holidays(y){
+  const e = easter(y), add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  return [new Date(y,0,1), add(e,1), new Date(y,4,1), new Date(y,4,8), add(e,39), add(e,50), new Date(y,6,14), new Date(y,7,15), new Date(y,10,1), new Date(y,10,11), new Date(y,11,25)]
+    .map(d => d.toDateString());
+}
+function restriction(){
+  const n = new Date(), h = n.getHours(), day = n.getDay();
+  const H = holidays(n.getFullYear()), isHol = d => H.includes(d.toDateString());
+  const tomorrow = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+  const banned = (day === 6 && h >= 22) || (day === 0 && h < 22) || (isHol(n) && h < 22) || (isHol(tomorrow) && h >= 22);
+  const soon = !banned && ((day === 6 && h >= 18) || (isHol(tomorrow) && h >= 18));
+  if (banned) return `<div class="banner" style="background:#200810;border-color:var(--red);color:#FF8899"><b>⛔ Interdiction de circulation PL en cours</b>Véhicules de plus de 7,5 t : jusqu'à 22h (dimanche ou jour férié), sauf dérogation.</div>`;
+  if (soon) return `<div class="banner" style="background:#181000;border-color:var(--yellow);color:#FFE87A"><b>⚠️ Interdiction PL à partir de 22h</b>Plus de 7,5 t : circulation interdite jusqu'à demain 22h, sauf dérogation.</div>`;
+  return '';
+}
+
+/* ── Météo route (open-meteo, gratuit) ── */
+async function meteo(p){
+  try {
+    const d = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lng}&current=temperature_2m,weather_code,wind_gusts_10m,visibility&timezone=auto`).then(r => r.json());
+    const c = d.current, w = [];
+    if (c.wind_gusts_10m >= 70) w.push(`💨 Rafales à ${Math.round(c.wind_gusts_10m)} km/h : prudence véhicules hauts et bâchés`);
+    if ([56,57,66,67].includes(c.weather_code) || (c.temperature_2m <= 1 && [51,53,55,61,63,65,80,81].includes(c.weather_code))) w.push('🧊 Risque de verglas');
+    if ([71,73,75,77,85,86].includes(c.weather_code)) w.push('❄️ Neige sur votre secteur');
+    if ([45,48].includes(c.weather_code) || (c.visibility != null && c.visibility < 300)) w.push('🌫️ Brouillard, visibilité réduite');
+    if ([95,96,99].includes(c.weather_code)) w.push('⛈️ Orages');
+    $('meteo').innerHTML = w.length ? `<div class="banner" style="background:#0A1420;border-color:var(--cyan);color:#9FE8FF"><b>Météo route</b>${w.join('<br>')}</div>` : '';
+  } catch { $('meteo').innerHTML = ''; }
+}
+
+function render(){
+  const list = data.filter(i => i.km <= radius && (!motorwayOnly || i.motorway));
+  if (!list.length) { $('list').innerHTML = `<div class="ok">✅ Aucun incident signalé dans ${radius} km</div>`; return fit(); }
+  const show = compact ? list.slice(0, 3) : list;
+  $('list').innerHTML = show.map(i => `
+    <a class="inc ${i.type}" ${i.lat ? `href="https://www.google.com/maps/search/?api=1&query=${i.lat},${i.lng}" target="_blank" rel="noopener"` : ''}>
+      <span class="ic">${i.icon}</span>
+      <span class="bd">
+        <span class="t">${R.esc(i.label)}${i.road ? i.road.split(' / ').slice(0,2).map(r => `<span class="road ${/^A\d/.test(r) ? 'a' : ''}">${R.esc(r)}</span>`).join('') : ''}</span>
+        <span class="d" style="display:block">${R.esc(i.desc !== i.label ? i.desc : (i.from ? i.from + (i.to ? ' → ' + i.to : '') : ''))}</span>
+        ${i.desc !== i.label && i.from ? `<span class="d" style="display:block">${R.esc(i.from)}${i.to ? ' → ' + R.esc(i.to) : ''}</span>` : ''}
+      </span>
+      <span class="k"><div class="km">${R.esc(RoutiaTT.fmtKm(i.km))}</div>${i.delayMin ? `<div class="dl">+${i.delayMin} min</div>` : (i.lengthKm >= 1 ? `<div class="dl" style="color:var(--textD)">${i.lengthKm.toFixed(1)} km</div>` : '')}</span>
+    </a>`).join('') + (compact && list.length > 3 ? `<button class="more" onclick="R.openInApp('alertes','ALERTES ROUTE')">Voir les ${list.length} alertes →</button>` : '');
+  fit();
+}
+function fit(){ /* la hauteur du bloc s'ajuste automatiquement dans l'accueil */ }
+
+async function load(force){
+  $('restr').innerHTML = restriction();
+  if (!pos || force) pos = await R.position();
+  if (!pos) { $('where').textContent = 'GPS désactivé'; $('list').innerHTML = '<div class="msg">📍 Active la localisation pour voir les alertes autour de toi.</div>'; return; }
+  $('where').textContent = (pos.src === 'gps' ? '📍 Ta position' : pos.src === 'city' ? '📍 ' + pos.name : '📍 Dernière position') + ' · ' + R.hhmm(Date.now());
+  meteo(pos);
+  if (!RoutiaTT.hasKey()) { $('list').innerHTML = `<div class="msg">${R.NO_KEY_MSG}<br>En attendant : Radio VINCI 107.7 et Bison Futé ci-dessous.</div>`; return; }
+  try {
+    data = await RoutiaTT.incidents(pos.lat, pos.lng, 45);
+    lastFetchPos = { ...pos };
+    render();
+  } catch (e) {
+    $('list').innerHTML = `<div class="msg">Infos trafic indisponibles (${R.esc(e.message)}). Réessaie dans un instant.</div>`;
+  }
+}
+
+document.querySelectorAll('#filters button').forEach(b => b.onclick = () => {
+  if (b.dataset.m) { motorwayOnly = !motorwayOnly; b.classList.toggle('on', motorwayOnly); }
+  else { radius = +b.dataset.r; document.querySelectorAll('#filters button[data-r]').forEach(x => x.classList.toggle('on', x === b)); }
+  render();
+});
+
+/* Rafraîchit toutes les 2 min, et dès que tu as roulé plus de 3 km */
+load();
+setInterval(() => load(true), 120000);
+if (navigator.geolocation) navigator.geolocation.watchPosition(p => {
+  const np = { lat:p.coords.latitude, lng:p.coords.longitude, src:'gps' };
+  R.store.set('routia_lastpos', { lat:np.lat, lng:np.lng, t:Date.now() });
+  if (!lastFetchPos || RoutiaTT.dist(lastFetchPos.lat, lastFetchPos.lng, np.lat, np.lng) > 3) { pos = np; load(); }
+}, () => {}, { enableHighAccuracy:true, maximumAge:60000 });
+</script>
+<script src="legal.js" data-src="https://www.bison-fute.gouv.fr" data-label="Bison Futé (bison-fute.gouv.fr)"></script>
+</body>
+</html>

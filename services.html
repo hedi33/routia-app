@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Services PL ROUTIA</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s2:#0C1220;--s3:#111928;--border:#1A2840;--amber:#FFAA00;--green:#00E87A;--cyan:#00DFFF;--red:#FF3355;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A;--mono:'Courier New',monospace}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+  body{padding:10px 12px 14px}
+  body.compact{overflow:hidden}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .cats{display:flex;gap:6px;overflow-x:auto;margin-bottom:9px;padding-bottom:2px}
+  .cats button{white-space:nowrap;background:var(--s2);border:1px solid var(--border);color:var(--textD);border-radius:20px;padding:6px 11px;font-size:11.5px;font-weight:700;font-family:inherit}
+  .cats button.on{border-color:var(--amber);color:var(--amber);background:#1A1200}
+  .it{display:flex;align-items:center;gap:10px;background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:9px 10px;margin-bottom:6px}
+  .it .ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .it .bd{flex:1;min-width:0}
+  .it .k{font-size:9px;font-weight:800;letter-spacing:1px}
+  .it .nm{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .it .ad{font-size:10.5px;color:var(--textD);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .it .km{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--amber);text-align:right}
+  .acts{display:flex;gap:5px;margin-top:4px;justify-content:flex-end}
+  .acts a{width:30px;height:28px;border-radius:8px;background:var(--s3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none}
+  .msg{font-size:11.5px;color:var(--textD);text-align:center;padding:12px;line-height:1.5}
+  .sp{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--amber);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+  .more{width:100%;margin-top:2px;background:none;border:1px dashed var(--border);color:var(--textD);border-radius:11px;padding:8px;font-size:11px;font-family:inherit}
+  .ext{display:block;text-align:center;margin-top:6px;font-size:11px;color:var(--textD);text-decoration:none;padding:8px;border:1px solid var(--border);border-radius:11px;background:var(--s3)}
+  .top{display:flex;justify-content:space-between;font-size:10px;color:var(--textD);margin-bottom:8px}
+  .sos{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .sos a{display:block;text-align:center;text-decoration:none;background:#1A060A;border:1px solid #5A1A25;color:#FF8899;border-radius:11px;padding:9px 4px;font-size:11px;font-weight:800}
+</style>
+</head>
+<body>
+<div class="top"><span id="where">📍 Localisation…</span><span id="upd"></span></div>
+<div class="cats" id="cats"></div>
+<div id="list"><div class="msg"><span class="sp"></span></div></div>
+<div id="extlink"></div>
+<div class="sos" id="sos">
+  <a href="tel:112">🚨 112 Urgence</a>
+  <a href="tel:112">🛣️ Sur autoroute : borne orange ou 112</a>
+</div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="tomtom.js"></script>
+<script src="spots.js"></script>
+<script>
+const compact = new URLSearchParams(location.search).has('compact');
+if (compact) { document.body.classList.add('compact'); document.getElementById('cats').style.display = 'none'; document.getElementById('sos').style.display = 'none'; }
+const $ = id => document.getElementById(id);
+const C = RoutiaTT.CAT;
+
+/* Catégories proposées (ordre = priorité routier) */
+const TABS = [
+  { k:'parking',  label:'🅿️ Parkings PL',  find: async p => {
+      const [tt, com, osm] = await Promise.all([
+        RoutiaTT.nearby('truckParking', p.lat, p.lng, 40, 12).catch(() => []),
+        RoutiaSpots.near(p.lat, p.lng, 40).catch(() => []),
+        RoutiaSpots.osm(p.lat, p.lng, 25).catch(() => []),
+      ]);
+      const keep = com.filter(x => ['parking','bordroute','aire','securise'].includes(x.type)).map(spotItem)
+        .concat(tt, osm.map(spotItem));
+      /* évite les doublons (même endroit à moins de 150 m) */
+      const out = []; keep.sort((a, b) => a.km - b.km).forEach(x => { if (!out.some(y => RoutiaTT.dist(x.lat, x.lng, y.lat, y.lng) < 0.15)) out.push(x); });
+      return out;
+    }, cat:C.truckParking, g:'parking poids lourds' },
+  { k:'signal',   label:'👥 Signalés chauffeurs', find: async p => (await RoutiaSpots.near(p.lat, p.lng, 60)).map(spotItem), cat:{icon:'👥', label:'Signalé par un chauffeur', color:'#FFAA00'}, g:'aire poids lourds' },
+  { k:'stop',     label:'🚛 Relais routiers', find: p => RoutiaTT.nearby('truckStop', p.lat, p.lng, 40, 12), cat:C.truckStop, g:'relais routier' },
+  { k:'rest',     label:'🌳 Aires',          find: p => RoutiaTT.nearby('restArea', p.lat, p.lng, 40, 12), cat:C.restArea, g:'aire de repos' },
+  { k:'garage',   label:'🔧 Garages PL',     find: p => RoutiaTT.nearby('truckRepair', p.lat, p.lng, 50, 12), cat:C.truckRepair, g:'garage poids lourds' },
+  { k:'depann',   label:'🚨 Dépannage',      find: async p => {
+      const [a, b] = (await Promise.allSettled([RoutiaTT.search('dépannage poids lourds', p.lat, p.lng, 60, 10), RoutiaTT.search('remorquage poids lourds', p.lat, p.lng, 60, 10)])).map(r => r.status === 'fulfilled' ? r.value : []);
+      const seen = new Set(); return [...a, ...b].filter(x => !seen.has(x.id) && seen.add(x.id)).sort((x, y) => x.km - y.km);
+    }, cat:{icon:'🚨', label:'Dépannage PL', color:'#FF3355'}, g:'dépannage poids lourds' },
+  { k:'tyres',    label:'🛞 Pneus',          find: p => RoutiaTT.nearby('tyres', p.lat, p.lng, 40, 12), cat:C.tyres, g:'pneus poids lourds' },
+  { k:'wash',     label:'🧽 Lavage PL',      find: p => RoutiaTT.nearby('truckWash', p.lat, p.lng, 60, 12), cat:C.truckWash, g:'lavage poids lourds' },
+  { k:'weigh',    label:'⚖️ Pesage',         find: p => RoutiaTT.nearby('weigh', p.lat, p.lng, 60, 12), cat:C.weigh, g:'pont bascule poids lourds' },
+];
+let tab = R.store.get('routia_srv_tab') || 'parking', pos = null;
+
+$('cats').innerHTML = TABS.map(t => `<button data-k="${t.k}">${t.label}</button>`).join('');
+document.querySelectorAll('#cats button').forEach(b => b.onclick = () => { tab = b.dataset.k; R.store.set('routia_srv_tab', tab); showTab(); });
+
+/* Convertit un emplacement communautaire / OSM au format liste */
+function spotItem(x){
+  return { ...x, address: [x.note, x.places ? x.places + ' places PL' : ''].filter(Boolean).join(' · ') || (x.src === 'osm' ? 'OpenStreetMap' : ''),
+    city: x.src === 'routia' ? `Signalé ${RoutiaSpots.ago(x.at)} · ✓${x.up}` : '', itemCat: { icon:x.t.icon, label: x.src === 'osm' ? x.t.label + ' (OSM)' : x.t.label + ' · chauffeurs', color:x.t.color } };
+}
+function item(x, cat){
+  cat = x.itemCat || cat;
+  return `<div class="it"><span class="ic" style="background:${cat.color}22">${cat.icon}</span>
+    <span class="bd"><div class="k" style="color:${cat.color}">${R.esc(cat.label.toUpperCase())}</div><div class="nm">${R.esc(x.name)}</div>
+      <div class="ad">${R.esc(x.city && !x.address.includes(x.city) ? [x.address, x.city].filter(Boolean).join(', ') : x.address)}</div></span>
+    <span><div class="km">${RoutiaTT.fmtKm(x.km)}</div><div class="acts">
+      ${x.phone ? `<a href="${R.tel(x.phone)}" aria-label="Appeler">📞</a>` : ''}
+      <a href="${R.navUrl(x.lat, x.lng)}" target="_blank" rel="noopener" aria-label="Itinéraire">🧭</a></div></span></div>`;
+}
+const gmaps = (q, p) => `https://www.google.com/maps/search/${encodeURIComponent(q)}/@${p.lat},${p.lng},12z`;
+
+async function showTab(){
+  document.querySelectorAll('#cats button').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
+  const t = TABS.find(x => x.k === tab);
+  $('list').innerHTML = '<div class="msg"><span class="sp"></span></div>';
+  try {
+    const l = await t.find(pos);
+    $('list').innerHTML = l.length ? l.slice(0, 10).map(x => item(x, t.cat)).join('') : `<div class="msg">Aucun résultat dans le secteur.</div>`;
+  } catch (e) { $('list').innerHTML = `<div class="msg">Indisponible (${R.esc(e.message)}).</div>`; }
+  $('extlink').innerHTML = `<a class="ext" href="#" onclick="try{parent.tab('carte')}catch{};return false">➕ Signaler un emplacement (bouton ＋ sur la carte)</a>
+    <a class="ext" href="${gmaps(t.g, pos)}" target="_blank" rel="noopener">🔎 Chercher aussi « ${R.esc(t.g)} » sur Google Maps</a>`;
+  $('upd').textContent = 'Mis à jour ' + R.hhmm(Date.now());
+}
+
+/* Bloc accueil : le plus proche de chaque service essentiel */
+async function showCompact(){
+  const want = ['parking','stop','garage','depann','tyres'];
+  const timeout = ms => new Promise(r => setTimeout(() => r(null), ms));
+  const res = new Array(want.length).fill(null);
+  const more = `<button class="more" onclick="R.openInApp('services','SERVICES PL')">Tous les services PL →</button>`;
+  const render = () => {
+    const rows = want.map((k, i) => res[i] ? item(res[i], TABS.find(t => t.k === k).cat) : '').join('');
+    $('list').innerHTML = (rows || '<div class="msg"><span class="sp"></span></div>') + more;
+  };
+  render();
+  await Promise.all(want.map((k, i) =>
+    Promise.race([TABS.find(t => t.k === k).find(pos).then(l => l[0]).catch(() => null), timeout(6000)])
+      .then(x => { if (x) { res[i] = x; render(); } })));
+  if (!res.some(Boolean)) $('list').innerHTML = '<div class="msg">Aucun service trouvé autour de toi.</div>' + more;
+  $('upd').textContent = R.hhmm(Date.now());
+}
+
+async function load(){
+  pos = await R.position();
+  if (!pos) { $('where').textContent = 'GPS désactivé'; $('list').innerHTML = '<div class="msg">📍 Active la localisation pour trouver les services autour de toi.</div>'; return; }
+  $('where').textContent = pos.src === 'gps' ? '📍 Autour de toi' : pos.src === 'city' ? '📍 ' + pos.name : '📍 Dernière position';
+  if (!RoutiaTT.hasKey() && !RoutiaSpots.enabled()) {
+    $('list').innerHTML = `<div class="msg">${R.NO_KEY_MSG}</div>`;
+    $('extlink').innerHTML = `<a class="ext" href="${gmaps('parking poids lourds', pos)}" target="_blank" rel="noopener">🔎 Parkings PL sur Google Maps</a>
+      <a class="ext" href="${gmaps('garage poids lourds', pos)}" target="_blank" rel="noopener">🔎 Garages PL sur Google Maps</a>`;
+    return;
+  }
+  compact ? showCompact() : showTab();
+}
+load();
+setInterval(load, 10 * 60000);
+</script>
+</body>
+</html>

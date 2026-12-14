@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Vérif fiche de paie — ROUTIA</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s1:#080C14;--s2:#0C1220;--border:#1A2840;--amber:#FFAA00;--red:#FF3355;--green:#00E87A;--cyan:#00DFFF;--purple:#AA55FF;--orange:#FF6B35;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+  body{padding:16px 14px 40px;max-width:440px;margin:0 auto}
+  ::-webkit-scrollbar{display:none} *{scrollbar-width:none}
+  .back{display:inline-block;color:var(--textD);text-decoration:none;font-size:13px;margin-bottom:12px}
+  h1{font-size:22px}
+  .lead{font-size:12px;color:var(--textD);margin:4px 0 16px;line-height:1.45}
+  h2{font-size:11px;letter-spacing:1.6px;color:var(--textD);margin:20px 0 10px;font-weight:800}
+  .card{background:var(--s2);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+  .row label{font-size:13px;color:#C9D3E8;flex:1}
+  .row label small{display:block;font-size:10.5px;color:var(--dim);margin-top:2px}
+  select,input{background:var(--s1);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px;font-size:14px;font-family:inherit}
+  select{max-width:58%}
+  input{width:110px;text-align:right;font-family:'Courier New',monospace;font-size:16px}
+  input:focus,select:focus{outline:none;border-color:var(--amber)}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:10px}
+  .kpi span{font-size:10px;color:var(--textD);letter-spacing:.5px}
+  .kpi b{display:block;font-family:'Courier New',monospace;font-size:19px;margin-top:4px}
+  .note{font-size:11px;color:var(--textD);line-height:1.45;margin-top:8px}
+  .warn{font-size:12px;color:#FFD27A;background:#1E1606;border:1px solid #4A3510;border-radius:10px;padding:9px 10px;margin-top:10px;line-height:1.45}
+  .res{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #111928}
+  .res:last-child{border-bottom:none}
+  .res .ic{font-size:18px;line-height:1.2}
+  .res .t{font-size:13px;font-weight:700}
+  .res .d{font-size:12px;color:var(--textD);margin-top:3px;line-height:1.45}
+  .total{margin-top:12px;padding:12px;border-radius:12px;text-align:center}
+  .total b{display:block;font-family:'Courier New',monospace;font-size:24px;margin-top:4px}
+  button.main{width:100%;margin-top:12px;background:var(--amber);color:#000;border:none;border-radius:12px;padding:12px;font-weight:800;font-size:14px}
+  button.sec{width:100%;margin-top:8px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px;font-size:13px}
+  textarea{width:100%;margin-top:10px;background:var(--s1);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;font-family:inherit;line-height:1.45;min-height:170px}
+  .photo{width:100%;background:var(--s1);color:var(--text);border:1px dashed var(--amber);border-radius:12px;padding:12px;font-size:14px;font-weight:700}
+  .photo:disabled{opacity:.6}
+  .pnote{font-size:10.5px;color:var(--dim);margin-top:6px;line-height:1.4;text-align:center}
+  .ok{font-size:12px;color:#9FF5C8;background:#04170E;border:1px solid #0E4A2C;border-radius:10px;padding:9px 10px;margin-top:10px;line-height:1.45}
+  .err{font-size:12px;color:#FFB3C0;background:#1A060A;border:1px solid #5A1A25;border-radius:10px;padding:9px 10px;margin-top:10px;line-height:1.45}
+  input.filled{border-color:var(--green)}
+  .wk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;font-size:12px;color:#C9D3E8}
+  .legal{font-size:10.5px;color:var(--dim);line-height:1.5;margin-top:18px}
+</style>
+</head>
+<body>
+<a class='back' href='/chrono'>← Retour au chrono</a>
+<h1>🧾 Vérif fiche de paie</h1>
+<p class="lead">Compare tes heures avec ton bulletin, pour voir s'il te manque quelque chose. Tu peux tout prendre en photo.</p>
+
+<h2>1 · TON PROFIL</h2>
+<div class="card">
+  <div class="row"><label>Statut</label>
+    <select id="statut" onchange="onStatut()">
+      <option value="ld">Grand routier (longue distance)</option>
+      <option value="cd">Courte distance</option>
+      <option value="msg">Messagerie</option>
+    </select></div>
+  <div class="row"><label>Heures au contrat<small>par mois, souvent écrit sur le bulletin</small></label><input id="contrat" inputmode="decimal" oninput="go()"></div>
+  <div class="row"><label>Coefficient<small>sur ton bulletin (ex. 150M)</small></label>
+    <select id="coef" onchange="go()">
+      <option value="120">110M à 120M</option><option value="128">128M</option><option value="138">138M</option><option value="150">150M</option>
+    </select></div>
+  <div class="row"><label>Ancienneté dans l'entreprise</label>
+    <select id="anc" onchange="go()">
+      <option value="0">Moins de 2 ans</option><option value="2">2 à 5 ans</option><option value="5">5 à 10 ans</option><option value="10">10 à 15 ans</option><option value="15">15 ans et plus</option>
+    </select></div>
+  <div class="row"><label>Heures sup comptées<small>demande à ta compta si tu ne sais pas</small></label>
+    <select id="decompte" onchange="go()">
+      <option value="mois">Sur le mois</option><option value="semaine">Semaine par semaine</option>
+    </select></div>
+</div>
+
+<h2>2 · LE MOIS À VÉRIFIER</h2>
+<div class="card">
+  <div class="row"><label>Mois</label><select id="mois" onchange="loadBulletin();autoSource();go()"></select></div>
+  <div class="row"><label>Mes heures</label>
+    <select id="source" onchange="saveBulletin();go()">
+      <option value="chrono">Celles du chrono ROUTIA</option><option value="saisie">Je les saisis</option>
+    </select></div>
+  <div id="manual" style="display:none">
+    <button class="photo" id="btnRecap" onclick="pick('recap')">📷 Lire le récap d'heures de mon patron</button>
+    <div class="pnote">Le relevé du temps de service que ton patron doit te donner chaque mois.</div>
+    <div id="recapMsg"></div>
+    <div class="row" id="rowMois"><label>Temps de service du mois<small>conduite + travail + dispo, en heures</small></label><input id="svcM" inputmode="decimal" placeholder="0" oninput="saveBulletin();go()"></div>
+    <div id="rowWeeks"></div>
+  </div>
+  <div class="kpis" id="kpis" style="margin-top:10px"></div>
+  <div id="dataWarn"></div>
+</div>
+
+<h2>3 · CE QUI EST ÉCRIT SUR TON BULLETIN</h2>
+<div class="card">
+  <button class="photo" id="btnBull" onclick="pick('bulletin')">📷 Lire mon bulletin en photo</button>
+  <div class="pnote">La photo est lue par l'IA puis effacée : rien n'est gardé, et ton n° de Sécu n'est jamais relevé. Tu peux aussi remplir à la main.</div>
+  <div id="bullMsg"></div>
+  <div class="row"><label>Taux horaire de base<small>en € brut, ligne « salaire de base »</small></label><input id="taux" inputmode="decimal" placeholder="12,51" oninput="saveBulletin();go()"></div>
+  <div class="row"><label>Heures payées à +25 %<small>additionne « heures d'équivalence » et « HS 25 % »</small></label><input id="h25" inputmode="decimal" placeholder="0" oninput="saveBulletin();go()"></div>
+  <div class="row"><label>Heures payées à +50 %<small>ligne « HS 50 % »</small></label><input id="h50" inputmode="decimal" placeholder="0" oninput="saveBulletin();go()"></div>
+</div>
+
+<input type="file" id="file" accept="image/*" style="display:none" onchange="onFile(this)">
+
+<h2>4 · RÉSULTAT</h2>
+<div class="card" id="result"></div>
+
+<p class="legal">Estimation indicative, à partir de tes heures de service (conduite + travail + disponibilité), celles du chrono ROUTIA ou celles que tu saisis. Les chiffres lus sur une photo peuvent contenir des erreurs : vérifie-les. Le chronotachygraphe, ton contrat, les accords de ton entreprise et la convention collective des transports routiers (IDCC 16) font foi. Les absences, congés et primes ne sont pas pris en compte. En cas de doute, parles-en à ta compta, à un délégué du personnel ou à l'inspection du travail.<br>Barème : SMIC 12,51 € brut/h depuis le 1er décembre 2026 (12,31 € du 1er juin au 30 novembre 2026). Taux conventionnels conducteurs : accord du 11 octobre 2023, étendu le 19 décembre 2023, sans revalorisation pour les marchandises depuis. Tout reste sur ton téléphone.</p>
+
+<script src="rse.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const dayKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const num = v => { const x = parseFloat(String(v || '').replace(',', '.').replace(/\s/g, '')); return isFinite(x) ? x : null; };
+const fr = (x, n) => x.toFixed(n == null ? 2 : n).replace('.', ',');
+const hhmm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + 'h' + pad(m % 60); };
+const eur = x => fr(x, 2) + ' €';
+const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const moisNom = ym => { const p = ym.split('-'); return MOIS[+p[1] - 1] + ' ' + p[0]; };
+
+/* ── Barème (à mettre à jour à chaque revalorisation) ── */
+// SMIC horaire brut, métropole : [à partir du mois, taux]
+const SMIC = [['2024-11', 11.88], ['2026-01', 12.02], ['2026-06', 12.31], ['2026-12', 12.51]];
+const smicFor = ym => { let v = SMIC[0][1]; SMIC.forEach(s => { if (ym >= s[0]) v = s[1]; }); return v; };
+// Taux horaires conducteurs marchandises à l'embauche (accord du 11/10/2023), majorés de 2, 4, 6, 8 % après 2, 5, 10, 15 ans
+const GRILLE = { '120': 12.09, '128': 12.12, '138': 12.14, '150': 12.43 };
+const ANC = { '0': 1, '2': 1.02, '4': 1.04, '5': 1.04, '10': 1.06, '15': 1.08 };
+const grilleFor = (coef, anc) => Math.round(GRILLE[coef] * (ANC[anc] || 1) * 10000) / 10000;
+
+const CONTRAT_DEF = { ld: 186.33, cd: 169, msg: 151.67 };
+const BASE = 151.67, CAP25 = 186.33;
+
+/* ── Réglages gardés sur le téléphone ── */
+const P_KEY = 'routia_paie', B_KEY = 'routia_paie_bulletins';
+function loadJSON(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } }
+function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+function saveProfile() { saveJSON(P_KEY, { statut: $('statut').value, contrat: $('contrat').value, coef: $('coef').value, anc: $('anc').value, decompte: $('decompte').value }); }
+function onStatut() { $('contrat').value = fr(CONTRAT_DEF[$('statut').value]); go(); }
+function saveBulletin() {
+  const b = loadJSON(B_KEY, {}), ym = $('mois').value, old = b[ym] || {}, ins = document.querySelectorAll('#rowWeeks input');
+  let wk = old.wk || {};
+  if (ins.length) { wk = {}; ins.forEach(i => { if (i.value) wk[i.dataset.w] = i.value; }); }
+  b[ym] = Object.assign(old, { taux: $('taux').value, h25: $('h25').value, h50: $('h50').value, source: $('source').value, svc: $('svcM').value, wk });
+  saveJSON(B_KEY, b);
+}
+function loadBulletin() {
+  const b = loadJSON(B_KEY, {})[$('mois').value] || {};
+  $('taux').value = b.taux || ''; $('h25').value = b.h25 || ''; $('h50').value = b.h50 || '';
+  $('svcM').value = b.svc || ''; $('source').value = b.source || '';
+  document.querySelectorAll('input.filled').forEach(i => i.classList.remove('filled'));
+  $('bullMsg').innerHTML = ''; $('recapMsg').innerHTML = '';
+}
+/* Par défaut : le chrono s'il a des heures ce mois-ci, sinon la saisie */
+function autoSource() { if (!$('source').value) $('source').value = monthData($('mois').value).tot.svc > 0 ? 'chrono' : 'saisie'; }
+function savedWeeks() { return (loadJSON(B_KEY, {})[$('mois').value] || {}).wk || {}; }
+
+/* ── Temps de service par jour (heures), à partir de « Mon mois » ── */
+const cache = {};
+function monthData(ym) { if (!cache[ym]) cache[ym] = RSE.month(ym); return cache[ym]; }
+function svcDay(k) { const d = monthData(k.slice(0, 7)).days.find(e => e.k === k); return d ? d.svc / 3600 : 0; }
+
+/* Heures attendues sur le bulletin */
+function weeksOf(ym) {
+  // Semaines du lundi au dimanche, rattachées au mois qui contient leur jeudi
+  const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1, list = [];
+  const d = new Date(y, m, 1, 12); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  for (; ; d.setDate(d.getDate() + 7)) {
+    const thu = new Date(d); thu.setDate(d.getDate() + 3);
+    if (thu.getFullYear() > y || (thu.getFullYear() === y && thu.getMonth() > m)) break;
+    if (thu.getMonth() === m) list.push(new Date(d));
+  }
+  return list;
+}
+function expected(ym, statut, contrat, decompte) {
+  const manual = $('source').value === 'saisie';
+  const md = monthData(ym);
+  let S = md.tot.svc / 3600;
+  const wkVals = {};
+  document.querySelectorAll('#rowWeeks input').forEach(i => { wkVals[i.dataset.w] = num(i.value) || 0; });
+  if (manual) S = decompte === 'mois' ? (num($('svcM').value) || 0) : Object.values(wkVals).reduce((a, b) => a + b, 0);
+  const out = { S, days: manual ? null : md.tot.n, weeks: [], manual };
+  if (decompte === 'mois') {
+    const P = S > 0 ? Math.max(S, contrat) : 0;
+    out.paid = P; out.floor = S > 0 && contrat > S;
+    out.h25 = Math.min(Math.max(P - BASE, 0), CAP25 - BASE);
+    out.h50 = Math.max(P - CAP25, 0);
+  } else {
+    const cw = contrat * 12 / 52;
+    out.h25 = 0; out.h50 = 0; out.floor = false;
+    for (const d of weeksOf(ym)) {
+      let Sw = 0;
+      if (manual) Sw = wkVals[dayKey(d)] || 0;
+      else for (let i = 0; i < 7; i++) { const x = new Date(d); x.setDate(d.getDate() + i); Sw += svcDay(dayKey(x)); }
+      const Pw = Sw > 0 ? Math.max(Sw, cw) : 0;
+      if (Sw > 0 && cw > Sw) out.floor = true;
+      out.weeks.push({ from: dayKey(d), S: Sw });
+      out.h25 += Math.min(Math.max(Pw - 35, 0), 8);
+      out.h50 += Math.max(Pw - 43, 0);
+    }
+  }
+  return out;
+}
+
+/* ── Affichage ── */
+let lastMsg = '';
+function go() {
+  saveProfile();
+  const ym = $('mois').value, statut = $('statut').value, decompte = $('decompte').value;
+  const contrat = num($('contrat').value) || CONTRAT_DEF[statut];
+  renderManual(ym, decompte);
+  const E = expected(ym, statut, contrat, decompte);
+  const md = monthData(ym);
+
+  $('kpis').innerHTML =
+    '<div class="kpi"><span>🧾 ' + (E.manual ? 'SERVICE SAISI' : 'SERVICE ENREGISTRÉ') + '</span><b style="color:var(--green)">' + hhmm(E.S) + '</b></div>' +
+    '<div class="kpi"><span>📅 ' + (E.manual ? 'SEMAINES' : 'JOURS ENREGISTRÉS') + '</span><b>' + (E.manual ? weeksOf(ym).length : E.days) + '</b></div>' +
+    '<div class="kpi"><span>⏫ ATTENDU À +25 %</span><b style="color:var(--amber)">' + fr(E.h25) + ' h</b></div>' +
+    '<div class="kpi"><span>⏫ ATTENDU À +50 %</span><b style="color:var(--orange)">' + fr(E.h50) + ' h</b></div>';
+
+  const now = dayKey(new Date()).slice(0, 7);
+  let w = '';
+  if (ym === now) w += '<div class="warn">⏳ Ce mois n\'est pas terminé : attends ton bulletin de ' + moisNom(ym) + ' pour comparer.</div>';
+  if (!E.manual && E.days > 0 && E.days < 12 && ym !== now) w += '<div class="warn">⚠️ ROUTIA n\'a enregistré que ' + E.days + ' jour' + (E.days > 1 ? 's' : '') + ' ce mois-ci. Si tu n\'as pas utilisé le chrono tous les jours, la comparaison n\'est pas fiable.</div>';
+  if (!E.manual && md.tot.x > 0) w += '<div class="note">Ce mois contient ' + hhmm(md.tot.x / 3600) + ' de travail + dispo d\'avant la mise à jour, comptés dans le service.</div>';
+  if (E.floor) w += '<div class="note">Tes heures enregistrées sont sous tes heures au contrat : ce sont les heures du contrat qui comptent (hors absences).</div>';
+  if (decompte === 'semaine' && !E.manual) w += '<div class="note">Décompte semaine par semaine : ' + E.weeks.length + ' semaines rattachées à ce mois (celles dont le jeudi tombe dans le mois).</div>';
+  $('dataWarn').innerHTML = w;
+
+  const taux = num($('taux').value), p25 = num($('h25').value) || 0, p50 = num($('h50').value) || 0;
+  const smic = smicFor(ym), grille = grilleFor($('coef').value, $('anc').value), mini = Math.max(smic, grille);
+  const coefLbl = $('coef').selectedOptions[0].textContent;
+
+  if (E.S === 0) { $('result').innerHTML = '<div class="note" style="margin:0">' + (E.manual ? 'Indique tes heures de ' + moisNom(ym) + ' dans la partie 2 (ou prends en photo le récap de ton patron).' : 'Pas d\'heures enregistrées dans le chrono pour ' + moisNom(ym) + '. Choisis « Je les saisis » dans la partie 2.') + '</div>'; return; }
+  if (taux == null) { $('result').innerHTML = '<div class="note" style="margin:0">Remplis la partie 3 avec les chiffres de ton bulletin de ' + moisNom(ym) + '.<br><br>Taux horaire minimum pour toi en ' + moisNom(ym) + ' : <b style="color:var(--text)">' + eur(mini) + '</b> brut (' + (smic >= grille ? 'SMIC' : 'grille ' + coefLbl) + ').</div>'; return; }
+
+  const items = [], lines = [];
+  let manque = 0;
+  const T = Math.max(taux, mini);
+
+  // 1. Taux horaire
+  if (taux + 0.005 < mini) {
+    const m = (mini - taux) * (BASE + p25 * 1.25 + p50 * 1.5);
+    manque += m;
+    items.push(['⚠️', 'Taux horaire trop bas', 'Ton taux est de ' + eur(taux) + ', le minimum pour toi est ' + eur(mini) + ' (' + (smic >= grille ? 'SMIC de ' + moisNom(ym) : 'grille ' + coefLbl + ' avec ton ancienneté') + '). Écart estimé : ' + eur(m) + ' brut sur le mois.', 'var(--red)']);
+    lines.push('- mon taux horaire est de ' + eur(taux) + ' alors que le minimum applicable est ' + eur(mini) + ' (' + (smic >= grille ? 'SMIC' : 'grille conventionnelle ' + coefLbl) + ')');
+  } else items.push(['✅', 'Taux horaire OK', eur(taux) + ' pour un minimum de ' + eur(mini) + ' (' + (smic >= grille ? 'SMIC' : 'grille ' + coefLbl) + ').', 'var(--green)']);
+
+  // 2 et 3. Heures majorées
+  [[25, E.h25, p25, 1.25], [50, E.h50, p50, 1.5]].forEach(([pc, exp, paid, k]) => {
+    const d = exp - paid;
+    if (d > 0.5) {
+      const m = d * T * k; manque += m;
+      items.push(['⚠️', 'Heures à +' + pc + ' % : il en manque ' + fr(d) + ' h', 'Attendu : ' + fr(exp) + ' h · payé : ' + fr(paid) + ' h. Écart estimé : ' + eur(m) + ' brut.', 'var(--red)']);
+      lines.push('- heures majorées à ' + pc + ' % : ' + fr(paid) + ' h payées pour environ ' + fr(exp) + ' h effectuées' + (E.manual ? '' : ' selon mes relevés'));
+    } else if (d < -0.5) {
+      items.push(['ℹ️', 'Heures à +' + pc + ' % : payé plus que prévu', 'Payé : ' + fr(paid) + ' h · attendu : ' + fr(exp) + ' h. ' + (E.manual ? 'Vérifie les heures saisies, ou ton entreprise compte peut-être autrement.' : 'Normal si tu n\'as pas utilisé le chrono tous les jours, ou si ton entreprise compte autrement.'), 'var(--cyan)']);
+    } else items.push(['✅', 'Heures à +' + pc + ' % OK', fr(paid) + ' h payées pour ' + fr(exp) + ' h attendues.', 'var(--green)']);
+  });
+
+  let h = items.map(i => '<div class="res"><div class="ic">' + i[0] + '</div><div><div class="t" style="color:' + i[3] + '">' + i[1] + '</div><div class="d">' + i[2] + '</div></div></div>').join('');
+  if (manque > 0.5) {
+    h += '<div class="total" style="background:#1A060A;border:1px solid #5A1A25"><span style="font-size:11px;color:var(--textD)">IL POURRAIT TE MANQUER ENVIRON</span><b style="color:var(--red)">' + eur(manque) + ' brut</b></div>';
+    h += '<button class="main" onclick="showMsg()">✉️ Préparer un message pour mon patron</button><div id="msgBox"></div>';
+    lastMsg = 'Bonjour,\n\nEn vérifiant ma fiche de paie de ' + moisNom(ym) + ', je vois une différence avec mes relevés d\'heures :\n' + lines.join('\n') + '\n\nPouvez-vous vérifier s\'il vous plaît ? Je peux vous transmettre le détail de mes heures si besoin.\n\nMerci et bonne journée.';
+  } else {
+    h += '<div class="total" style="background:#04170E;border:1px solid #0E4A2C"><span style="font-size:11px;color:var(--textD)">D\'APRÈS ROUTIA</span><b style="color:var(--green)">Rien ne manque 👍</b></div>';
+    lastMsg = '';
+  }
+  $('result').innerHTML = h;
+}
+/* ── Saisie des heures (sans le chrono) ── */
+function renderManual(ym, decompte) {
+  const manual = $('source').value === 'saisie';
+  $('manual').style.display = manual ? 'block' : 'none';
+  $('rowMois').style.display = decompte === 'mois' ? 'flex' : 'none';
+  const box = $('rowWeeks'), sig = ym + decompte;
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  if (decompte !== 'semaine') { box.innerHTML = ''; return; }
+  const saved = savedWeeks();
+  box.innerHTML = '<div class="note" style="margin-bottom:4px">Temps de service de chaque semaine (lundi → dimanche) :</div>' + weeksOf(ym).map(d => {
+    const e = new Date(d); e.setDate(d.getDate() + 6); const k = dayKey(d);
+    return '<div class="wk"><span>Du ' + d.getDate() + '/' + pad(d.getMonth() + 1) + ' au ' + e.getDate() + '/' + pad(e.getMonth() + 1) + '</span><input data-w="' + k + '" inputmode="decimal" placeholder="0" value="' + (saved[k] || '') + '" oninput="saveBulletin();go()"></div>';
+  }).join('');
+}
+
+/* ── Lecture d'une photo par l'IA (bulletin ou récap d'heures) ── */
+const PROXY = 'https://routia-ia.rabhihedi3.workers.dev';
+let pickKind = 'bulletin';
+function pick(kind) { pickKind = kind; $('file').value = ''; $('file').click(); }
+function shrink(file) {
+  return new Promise((ok, ko) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const M = 1800, k = Math.min(1, M / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Image illisible')); };
+    img.src = url;
+  });
+}
+function setVal(id, v, d) { if (v == null) return false; $(id).value = fr(v, d == null ? 2 : d).replace(/,?0+$/, '') || '0'; $(id).classList.add('filled'); return true; }
+function ensureMonth(ym) {
+  if (!ym) return;
+  if (![...$('mois').options].some(o => o.value === ym)) { const o = document.createElement('option'); o.value = ym; o.textContent = moisNom(ym); $('mois').appendChild(o); }
+  if ($('mois').value !== ym) { $('mois').value = ym; loadBulletin(); autoSource(); }
+}
+async function onFile(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const kind = pickKind, btn = kind === 'recap' ? $('btnRecap') : $('btnBull'), msg = kind === 'recap' ? $('recapMsg') : $('bullMsg');
+  const label = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Lecture en cours…'; msg.innerHTML = '';
+  try {
+    const data = await shrink(f);
+    const r = await fetch(PROXY + '/paie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images: [{ data, type: 'image/jpeg', kind }] }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
+    const got = [];
+    if (j.bulletin && kind === 'bulletin') {
+      const B = j.bulletin;
+      ensureMonth(B.mois);
+      if (B.statut) { $('statut').value = B.statut; got.push('statut'); }
+      if (B.heures_contrat) { setVal('contrat', B.heures_contrat); got.push(fr(B.heures_contrat) + ' h au contrat'); }
+      if (B.coefficient) { const c = parseInt(B.coefficient); const v = c >= 150 ? '150' : c >= 138 ? '138' : c >= 128 ? '128' : '120'; $('coef').value = v; got.push('coef. ' + B.coefficient.toUpperCase()); }
+      if (B.date_entree) {
+        const e = new Date(B.date_entree), ref = new Date(+$('mois').value.slice(0, 4), +$('mois').value.slice(5, 7), 0);
+        const yrs = (ref - e) / (365.25 * 86400000);
+        $('anc').value = yrs >= 15 ? '15' : yrs >= 10 ? '10' : yrs >= 5 ? '5' : yrs >= 2 ? '2' : '0'; got.push('ancienneté');
+      }
+      if (setVal('taux', B.taux_horaire, 4)) got.push('taux ' + eur(B.taux_horaire));
+      if (setVal('h25', B.heures_25 != null ? B.heures_25 : 0)) got.push(fr(B.heures_25 || 0) + ' h à +25 %');
+      if (setVal('h50', B.heures_50 != null ? B.heures_50 : 0)) got.push(fr(B.heures_50 || 0) + ' h à +50 %');
+      const b = loadJSON(B_KEY, {}), ym = $('mois').value;
+      b[ym] = Object.assign(b[ym] || {}, { repas: B.repas, casse: B.casse_croute, decouches: B.decouches, brut: B.brut, net: B.net });
+      saveJSON(B_KEY, b);
+    } else if (j.recap && kind === 'recap') {
+      const R = j.recap;
+      ensureMonth(R.mois);
+      $('source').value = 'saisie';
+      if (R.temps_service != null) { setVal('svcM', R.temps_service); got.push(fr(R.temps_service) + ' h de service'); }
+      if (R.semaines && R.semaines.length) {
+        const b = loadJSON(B_KEY, {}), ym = $('mois').value;
+        b[ym] = Object.assign(b[ym] || {}, { wk: Object.fromEntries(R.semaines.map(w => [w.debut, fr(w.heures)])) });
+        saveJSON(B_KEY, b); $('rowWeeks').dataset.sig = ''; renderManual(ym, $('decompte').value); got.push(R.semaines.length + ' semaines');
+        if (R.temps_service == null) setVal('svcM', R.semaines.reduce((a, w) => a + w.heures, 0));
+      }
+    }
+    saveProfile(); saveBulletin(); go();
+    if (!got.length) msg.innerHTML = '<div class="err">Je n\'ai pas trouvé les chiffres sur cette photo. ' + (j.remarque || 'Vérifie que c\'est bien ' + (kind === 'recap' ? 'le récap d\'heures' : 'ton bulletin') + ', bien à plat et net.') + '</div>';
+    else msg.innerHTML = '<div class="ok">✅ Lu sur la photo : ' + got.join(', ') + '.<br><b>Vérifie que ça correspond bien à ' + (kind === 'recap' ? 'ton récap' : 'ton bulletin') + ' avant de comparer.</b>' + (j.remarque ? '<br><span style="color:var(--textD)">' + j.remarque.replace(/</g, '&lt;') + '</span>' : '') + '</div>';
+  } catch (e) {
+    msg.innerHTML = '<div class="err">' + (navigator.onLine === false ? 'Pas de réseau : réessaie quand tu as du réseau, ou remplis à la main.' : String(e.message || e).replace(/</g, '&lt;')) + '</div>';
+  } finally { btn.disabled = false; btn.textContent = label; }
+}
+
+function showMsg() {
+  $('msgBox').innerHTML = '<textarea id="msg"></textarea><button class="sec" onclick="copyMsg()">📋 Copier le message</button>';
+  $('msg').value = lastMsg;
+}
+function copyMsg() {
+  const t = $('msg').value, b = event.target;
+  const done = () => { b.textContent = '✅ Copié'; setTimeout(() => b.textContent = '📋 Copier le message', 2000); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => { $('msg').select(); document.execCommand('copy'); done(); });
+  else { $('msg').select(); document.execCommand('copy'); done(); }
+}
+
+/* ── Démarrage ── */
+RSE.init();
+(function start() {
+  const p = loadJSON(P_KEY, {});
+  $('statut').value = p.statut || 'ld';
+  $('contrat').value = p.contrat || fr(CONTRAT_DEF[$('statut').value]);
+  $('coef').value = p.coef || '150';
+  $('anc').value = p.anc || '0';
+  $('decompte').value = p.decompte || 'mois';
+  const list = RSE.months();
+  // Par défaut : le mois dernier (celui dont on a le bulletin)
+  const q = new URLSearchParams(location.search).get('m');
+  const cur = list[0], prevD = new Date(); prevD.setDate(1); prevD.setMonth(prevD.getMonth() - 1);
+  const prev = dayKey(prevD).slice(0, 7);
+  if (!list.includes(prev)) list.splice(1, 0, prev);
+  $('mois').innerHTML = list.map(m => '<option value="' + m + '">' + moisNom(m) + '</option>').join('');
+  $('mois').value = q && list.includes(q) ? q : prev;
+  loadBulletin();
+  autoSource();
+  go();
+})();
+</script>
+</body>
+</html>

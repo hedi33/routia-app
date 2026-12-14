@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Carburant ROUTIA</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s2:#0C1220;--s3:#111928;--border:#1A2840;--green:#00E87A;--cyan:#00DFFF;--amber:#FFAA00;--red:#FF3355;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A;--mono:'Courier New',monospace}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+  body{padding:10px 12px 14px}
+  body.compact{overflow:hidden}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .fuels{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto}
+  .fuels button{background:var(--s2);border:1px solid var(--border);color:var(--textD);border-radius:20px;padding:5px 11px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap}
+  .fuels button.on{border-color:var(--green);color:var(--green)}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tile{background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:10px;text-decoration:none;color:var(--text);display:block;min-height:86px}
+  .tile .n{font-size:9px;letter-spacing:1px;font-weight:800;color:var(--textD)}
+  .tile .v{font-family:var(--mono);font-size:22px;font-weight:700;margin-top:4px}
+  .tile .v small{font-size:10px;font-weight:400}
+  .tile .s{font-size:10px;color:var(--textD);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  h3{font-size:10px;letter-spacing:1.4px;color:var(--textD);margin:12px 0 6px;font-weight:800}
+  .st{display:flex;align-items:center;gap:9px;background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:6px;text-decoration:none;color:var(--text)}
+  .st .ic{font-size:17px;width:22px;text-align:center}
+  .st .info{flex:1;min-width:0}
+  .st .nm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st .tg{font-size:10px;color:var(--textD);margin-top:2px}
+  .tag{display:inline-block;font-size:9px;font-weight:800;padding:1px 5px;border-radius:5px;margin-left:3px}
+  .tag.pl{background:#3A2A00;color:var(--amber)} .tag.h{background:#0A2A20;color:var(--green)} .tag.low{background:#0A2A20;color:var(--green)}
+  .st .pr{font-family:var(--mono);font-weight:700;font-size:15px;text-align:right}
+  .st .pr small{display:block;font-size:9px;color:var(--dim);font-weight:400}
+  .msg{font-size:11px;color:var(--textD);text-align:center;padding:10px;line-height:1.5}
+  .sp{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+  .more{width:100%;margin-top:4px;background:none;border:1px dashed var(--border);color:var(--textD);border-radius:11px;padding:8px;font-size:11px;font-family:inherit}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:9px;color:var(--dim)}
+  .foot button{background:none;border:1px solid var(--border);border-radius:20px;color:var(--dim);font-size:10px;padding:3px 9px;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="fuels" id="fuels">
+  <button data-f="gazole" class="on">Gazole</button><button data-f="e10">SP95-E10</button><button data-f="sp95">SP95</button><button data-f="gplc">GPL</button>
+</div>
+<div class="tiles">
+  <a class="tile" id="t-near"><div class="n">📍 LA PLUS PROCHE</div><div class="v"><span class="sp"></span></div><div class="s"></div></a>
+  <a class="tile" id="t-low"><div class="n">🏆 MOINS CHÈRE · 20 KM</div><div class="v"><span class="sp"></span></div><div class="s"></div></a>
+</div>
+<h3>⛽ STATIONS LES PLUS PROCHES</h3>
+<div id="near"></div>
+<div id="extra">
+  <h3>🚛 STATIONS AVEC PISTE POIDS LOURDS</h3><div id="pl"></div>
+  <h3>🟡 STATIONS AS 24</h3><div id="as24"></div>
+</div>
+<div class="foot"><span id="upd">Prix officiels · data.economie.gouv.fr</span><button onclick="load(true)">↺ Actualiser</button></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="fuel.js"></script>
+<script src="tomtom.js"></script>
+<script>
+const compact = new URLSearchParams(location.search).has('compact');
+if (compact) { document.body.classList.add('compact'); document.getElementById('extra').style.display = 'none'; }
+const $ = id => document.getElementById(id);
+let fuel = R.store.get('routia_fuel') || 'gazole', pos = null;
+const LBL = { gazole:'Gazole', e10:'SP95-E10', sp95:'SP95', gplc:'GPL' };
+
+function row(s, icon, low){
+  const p = s.prices ? s.prices[fuel] : s.prix;
+  return `<a class="st" target="_blank" rel="noopener" href="${R.navUrl(s.lat, s.lng)}">
+    <span class="ic">${icon}</span>
+    <span class="info"><div class="nm">${R.esc(s.ville)} — ${R.esc(s.adresse)}</div>
+      <div class="tg">${R.esc(RoutiaFuel.fmtKm(s.km))}${s.pl ? '<span class="tag pl">PISTE PL</span>' : ''}${s.h24 ? '<span class="tag h">24/24</span>' : ''}${low ? '<span class="tag low">MOINS CHÈRE</span>' : ''}</div></span>
+    <span class="pr" style="color:${p ? 'var(--green)' : 'var(--dim)'}">${p ? p.toFixed(3) : '--'}<small>€/L</small></span></a>`;
+}
+function tile(id, s, sub){
+  const el = $(id), p = s ? (s.prices ? s.prices[fuel] : s.prix) : null;
+  el.querySelector('.v').innerHTML = p ? `${p.toFixed(3)}<small> €/L</small>` : '--';
+  el.querySelector('.v').style.color = id === 't-low' ? 'var(--green)' : 'var(--cyan)';
+  el.querySelector('.s').textContent = s ? `${s.ville} · ${RoutiaFuel.fmtKm(s.km)}` : sub;
+  if (s) { el.href = R.navUrl(s.lat, s.lng); el.target = '_blank'; el.rel = 'noopener'; }
+}
+
+async function load(force){
+  document.querySelectorAll('#fuels button').forEach(b => b.classList.toggle('on', b.dataset.f === fuel));
+  $('near').innerHTML = '<div class="msg"><span class="sp"></span></div>';
+  if (!pos || force) pos = await R.position();
+  if (!pos) {
+    tile('t-near', null, 'Active le GPS');
+    try { tile('t-low', (await RoutiaFuel.cheapest(fuel, null, null, 0, 1))[0], ''); $('t-low').querySelector('.s').textContent = 'Meilleur prix France'; } catch { tile('t-low', null, 'Indisponible'); }
+    $('near').innerHTML = '<div class="msg">📍 Active la localisation pour voir les stations autour de toi.</div>';
+    if (!compact) { $('pl').innerHTML = ''; $('as24').innerHTML = ''; }
+    return;
+  }
+  try {
+    const [near, low] = await Promise.all([
+      RoutiaFuel.nearest(fuel, pos.lat, pos.lng, 25, compact ? 3 : 6),
+      RoutiaFuel.cheapest(fuel, pos.lat, pos.lng, 20, 1),
+    ]);
+    tile('t-near', near[0], 'Aucune station'); tile('t-low', low[0], 'Aucune station');
+    $('near').innerHTML = near.length ? near.map(s => row(s, '⛽', low[0] && s.id === low[0].id)).join('') : '<div class="msg">Aucune station dans 25 km.</div>';
+    if (compact) $('near').innerHTML += `<button class="more" onclick="R.openInApp('carburant','CARBURANT')">Stations PL, AS 24 et plus →</button>`;
+  } catch (e) { $('near').innerHTML = `<div class="msg">Prix indisponibles (${R.esc(e.message)}).</div>`; }
+
+  if (!compact) {
+    $('pl').innerHTML = '<div class="msg"><span class="sp"></span></div>';
+    RoutiaFuel.nearest('gazole', pos.lat, pos.lng, 50, 5, true)
+      .then(l => $('pl').innerHTML = l.length ? l.map(s => row(s, '🚛')).join('') : '<div class="msg">Aucune station PL dans 50 km.</div>')
+      .catch(() => $('pl').innerHTML = '<div class="msg">Indisponible.</div>');
+    loadAS24();
+  }
+  $('upd').textContent = `Mis à jour ${R.hhmm(Date.now())} · prix officiels`;
+}
+
+async function loadAS24(){
+  if (!RoutiaTT.hasKey()) { $('as24').innerHTML = `<div class="msg">${R.NO_KEY_MSG}</div>`; return; }
+  $('as24').innerHTML = '<div class="msg"><span class="sp"></span></div>';
+  try {
+    const list = (await RoutiaTT.as24(pos.lat, pos.lng, 100)).slice(0, 4);
+    if (!list.length) { $('as24').innerHTML = '<div class="msg">Aucune station AS 24 dans 100 km.</div>'; return; }
+    const priced = await Promise.all(list.map(a => RoutiaFuel.priceAt(a.lat, a.lng).catch(() => null)));
+    $('as24').innerHTML = list.map((a, i) => {
+      const p = priced[i] && priced[i].prices.gazole;
+      return `<a class="st" target="_blank" rel="noopener" href="${R.navUrl(a.lat, a.lng)}"><span class="ic">🟡</span>
+        <span class="info"><div class="nm">${R.esc(a.name)}</div><div class="tg">${RoutiaTT.fmtKm(a.km)} · ${R.esc(a.city || a.address)}<span class="tag pl">PL</span></div></span>
+        <span class="pr" style="color:${p ? 'var(--green)' : 'var(--dim)'}">${p ? p.toFixed(3) : 'Carte'}<small>${p ? '€/L gazole' : 'AS 24'}</small></span></a>`;
+    }).join('');
+  } catch (e) { $('as24').innerHTML = `<div class="msg">AS 24 indisponible (${R.esc(e.message)}).</div>`; }
+}
+
+document.querySelectorAll('#fuels button').forEach(b => b.onclick = () => { fuel = b.dataset.f; R.store.set('routia_fuel', fuel); load(); });
+load();
+setInterval(() => load(true), 10 * 60000);
+</script>
+<script src="legal.js" data-src="https://www.prix-carburants.gouv.fr" data-label="prix-carburants.gouv.fr"></script>
+</body>
+</html>

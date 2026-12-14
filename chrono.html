@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Chrono RSE — ROUTIA</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#040608; --s1:#080C14; --s2:#0C1220; --s3:#111928; --border:#1A2840; --borderL:#243555;
+      --amber:#FFAA00; --amberL:#FFC740; --amberD:#CC8800; --cyan:#00DFFF; --green:#00E87A; --red:#FF3355;
+      --yellow:#FFE000; --purple:#AA55FF; --text:#E4EBF8; --textD:#8A9BBE; --dim:#3A4D6A; --mono:'Courier New', monospace;
+    }
+    html, body { background:var(--bg); color:var(--text); font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height:100vh; overscroll-behavior:none; }
+    button { font-family:inherit; cursor:pointer; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    @keyframes critPulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.85;transform:scale(1.01)} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+    #app { max-width:440px; margin:0 auto; padding:16px 14px 32px; animation:fadeUp .4s ease; }
+    .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+    .header-left { display:flex; align-items:center; gap:10px; }
+    .logo { font-size:22px; font-weight:900; letter-spacing:-1px; color:var(--text); }
+    .logo span { color:var(--amber); }
+    .live-dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 1.5s ease infinite; }
+    .clock { font-family:var(--mono); font-size:13px; color:var(--textD); letter-spacing:1px; }
+
+    .mode-bar { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; background:var(--s1); border-radius:14px; padding:5px; margin-bottom:14px; }
+    .mode-btn { padding:10px 4px; border-radius:10px; background:transparent; border:none; text-align:center; transition:all .2s; }
+    .mode-btn .m-icon { font-size:18px; display:block; margin-bottom:3px; }
+    .mode-btn .m-lbl { font-size:9px; font-weight:600; letter-spacing:.5px; color:var(--dim); display:block; }
+    .mode-btn.active .m-lbl { color:#000; }
+
+    .timer-card { background:var(--s2); border:1.5px solid var(--border); border-radius:22px; padding:22px 20px 18px; margin-bottom:12px; position:relative; overflow:hidden; transition:border-color .3s; }
+    .timer-card::before { content:''; position:absolute; top:-60px; right:-60px; width:200px; height:200px; border-radius:50%; background:radial-gradient(circle, var(--glow-color, #FFAA0012) 0%, transparent 70%); pointer-events:none; }
+    .timer-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .mode-label { font-size:10px; color:var(--textD); letter-spacing:2px; margin-bottom:4px; }
+    .timer-display { font-family:var(--mono); font-size:44px; font-weight:700; letter-spacing:2px; line-height:1; transition:color .3s; }
+    .limit-label { font-size:11px; color:var(--textD); margin-top:6px; }
+    .rest-panel { margin:14px 0 4px; padding:12px; border-radius:14px; background:var(--s1); border:1px solid #00E87A40; }
+    .rest-types { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+    .rest-type { background:transparent; border:1px solid var(--border); border-radius:10px; padding:6px 2px; color:var(--textD); font-family:inherit; cursor:pointer; }
+    .rest-type b { display:block; font-size:15px; color:var(--text); }
+    .rest-type span { display:block; font-size:9px; margin-top:2px; }
+    .rest-type.on { background:#00E87A; border-color:#00E87A; color:#000; }
+    .rest-type.on b { color:#000; }
+    .rest-end { text-align:center; }
+    .rest-end .s-label { font-size:10px; letter-spacing:1px; text-transform:uppercase; }
+    .rest-at { font-size:22px; font-weight:800; color:var(--text); margin-top:2px; }
+    .rest-left { font-size:12px; color:var(--textD); margin-top:4px; }
+    .ring-wrap { position:relative; width:88px; height:88px; flex-shrink:0; }
+    .ring-wrap svg { transform:rotate(-90deg); }
+    .ring-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .ring-pct { font-family:var(--mono); font-size:16px; font-weight:700; transition:color .3s; }
+    .ring-sub { font-size:9px; color:var(--dim); margin-top:1px; }
+    .controls { display:flex; align-items:center; justify-content:center; gap:16px; margin-top:18px; }
+    .ctrl-btn { border:none; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:22px; transition:all .18s; }
+    .ctrl-btn:active { transform:scale(.93); }
+    .ctrl-btn.sec { width:52px; height:52px; background:var(--s3); border:1px solid var(--border); color:var(--textD); }
+    .ctrl-btn.main { width:70px; height:70px; font-size:26px; }
+    .status-row { display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); font-size:11px; }
+    .status-row .s-label { color:var(--dim); }
+    .status-text { font-weight:600; transition:color .3s; }
+    .remain-label { font-family:var(--mono); font-size:12px; font-weight:700; transition:color .3s; }
+
+    #alertZone { margin-bottom:10px; }
+    .alert-box { border-radius:14px; padding:12px 14px; display:flex; align-items:flex-start; gap:10px; border-left:3px solid; margin-bottom:8px; animation:fadeUp .3s ease; }
+    .alert-box.crit { animation:critPulse 1.2s ease infinite; }
+    .alert-icon { font-size:18px; flex-shrink:0; margin-top:1px; }
+    .alert-title { font-size:13px; font-weight:700; margin-bottom:3px; }
+    .alert-body { font-size:11px; line-height:1.55; }
+
+    .section-card { background:var(--s2); border:1px solid var(--border); border-radius:18px; padding:16px 18px; margin-bottom:10px; }
+    .section-title { font-size:11px; color:var(--dim); letter-spacing:1.5px; font-weight:600; margin-bottom:14px; }
+    .bar-row { margin-bottom:13px; } .bar-row:last-child { margin-bottom:0; }
+    .bar-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; }
+    .bar-label { font-size:11px; color:var(--textD); }
+    .bar-value { font-size:11px; font-weight:700; font-family:var(--mono); transition:color .3s; }
+    .bar-track { height:7px; background:var(--border); border-radius:4px; overflow:hidden; }
+    .bar-fill { height:100%; border-radius:4px; transition:width .6s ease, background .4s; }
+
+    .rse-grid { display:grid; grid-template-columns:1fr 1fr; }
+    .rse-item { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--border); gap:6px; }
+    .rse-item:nth-child(odd) { padding-right:12px; border-right:1px solid var(--border); }
+    .rse-item:nth-child(even) { padding-left:12px; }
+    .rse-item:nth-last-child(-n+2) { border-bottom:none; }
+    .rse-key { font-size:10px; color:var(--textD); }
+    .rse-val { font-size:10px; font-weight:700; font-family:var(--mono); color:var(--amber); white-space:nowrap; }
+
+    .sessions-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .sessions-total { font-size:11px; color:var(--textD); font-family:var(--mono); }
+    .session-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); }
+    .session-row:last-child { border-bottom:none; }
+    .session-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .session-emoji { font-size:16px; }
+    .session-info { flex:1; }
+    .session-name { font-size:13px; font-weight:600; }
+    .session-time { font-size:10px; color:var(--dim); margin-top:1px; }
+    .session-dur { font-size:13px; font-weight:700; font-family:var(--mono); }
+    .no-sessions { font-size:13px; color:var(--dim); text-align:center; padding:14px 0; }
+
+    .week-cols { display:flex; gap:5px; align-items:flex-end; }
+    .week-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; }
+    .week-day { font-size:10px; color:var(--dim); }
+    .week-day.today { color:var(--amber); font-weight:700; }
+    .week-bar-wrap { width:100%; height:56px; background:var(--border); border-radius:5px; overflow:hidden; position:relative; }
+    .week-bar-fill { position:absolute; bottom:0; width:100%; border-radius:3px 3px 0 0; transition:height .6s ease; }
+    .week-val { font-size:9px; color:var(--dim); font-family:var(--mono); }
+    .reset-all { display:block; margin:16px auto 0; background:none; border:1px solid var(--border); color:var(--dim); border-radius:20px; padding:7px 14px; font-size:11px; }
+    /* ── Chrono auto GPS ── */
+    .auto-badge { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:6px; font-size:9px; letter-spacing:1px; font-weight:800; background:var(--amber); color:#000; vertical-align:1px; }
+    .auto-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .auto-head .section-title { margin-bottom:0; }
+    .switch { position:relative; width:46px; height:26px; flex-shrink:0; border:none; border-radius:13px; background:var(--border); transition:background .2s; }
+    .switch::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .2s; }
+    .switch.on { background:var(--amber); } .switch.on::after { left:23px; }
+    .auto-status { font-size:11px; color:var(--textD); margin-top:10px; }
+    .auto-opts { display:flex; flex-direction:column; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+    .auto-opt { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px; color:var(--textD); }
+    .auto-opt select { background:var(--s3); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:5px 8px; font-size:12px; }
+    .auto-note { font-size:10px; color:var(--dim); margin-top:10px; line-height:1.5; }
+
+    /* ── Ma journée : périodes modifiables ── */
+    .session-row { cursor:pointer; }
+    .session-row:active { background:var(--s3); }
+    .session-tag { display:inline-block; margin-left:5px; font-size:9px; color:var(--textD); border:1px solid var(--border); border-radius:5px; padding:0 4px; }
+    .session-edit { font-size:13px; color:var(--dim); margin-left:4px; }
+    .add-period { display:block; width:100%; margin-top:12px; background:var(--amber); color:#000; border:none; border-radius:12px; padding:12px; font-size:13px; font-weight:800; letter-spacing:.5px; }
+    .tacho-note { font-size:10px; color:var(--dim); text-align:center; margin-top:10px; }
+
+    .psheet { position:fixed; inset:0; z-index:50; background:#000A; display:flex; align-items:flex-end; }
+    .psheet .card { width:100%; max-width:440px; margin:0 auto; background:var(--s1); border-top:1px solid var(--border); border-radius:20px 20px 0 0; padding:20px 18px 24px; animation:fadeUp .2s ease; }
+    .psheet h3 { color:var(--amber); font-size:16px; margin-bottom:14px; }
+    .psheet .modes { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:14px; }
+    .psheet .modes button { background:var(--s2); border:1px solid var(--border); color:var(--textD); border-radius:10px; padding:9px 2px; font-size:10px; font-weight:700; }
+    .psheet .modes button span { display:block; font-size:17px; margin-bottom:2px; }
+    .psheet .modes button.on { color:#000; border-color:transparent; }
+    .psheet .times { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .psheet label { display:block; font-size:11px; color:var(--textD); margin-bottom:5px; }
+    .psheet input { width:100%; background:var(--s2); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:12px; font-size:16px; font-family:var(--mono); color-scheme:dark; }
+    .psheet .perr { color:#FF5566; font-size:12px; min-height:16px; margin:8px 0 4px; }
+    .psheet .acts { display:flex; gap:8px; }
+    .psheet .acts button { flex:1; border-radius:12px; padding:13px; font-size:13px; font-weight:800; border:1px solid var(--border); background:var(--s2); color:var(--text); }
+    .psheet .acts .ok { background:var(--amber); color:#000; border-color:var(--amber); }
+    .psheet .del { display:block; width:100%; margin-top:10px; background:none; border:1px solid #FF335555; color:#FF5577; border-radius:12px; padding:11px; font-size:12px; font-weight:700; }
+    ::-webkit-scrollbar { width:3px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-left"><div class="live-dot"></div><div class="logo">ROUT<span>IA</span></div></div>
+    <div class="clock" id="clockDisplay">--:--:--</div>
+  </div>
+
+  <div class="mode-bar">
+    <button class="mode-btn" id="btn-drive" onclick="setMode('drive')"><span class="m-icon">🚛</span><span class="m-lbl">CONDUITE</span></button>
+    <button class="mode-btn" id="btn-work"  onclick="setMode('work')"><span class="m-icon">⚒️</span><span class="m-lbl">TRAVAIL</span></button>
+    <button class="mode-btn" id="btn-pause" onclick="setMode('pause')"><span class="m-icon">☕</span><span class="m-lbl">PAUSE</span></button>
+    <button class="mode-btn" id="btn-rest"  onclick="setMode('rest')"><span class="m-icon">😴</span><span class="m-lbl">REPOS</span></button>
+    <button class="mode-btn" id="btn-dispo" onclick="setMode('dispo')"><span class="m-icon">⏳</span><span class="m-lbl">DISPO</span></button>
+  </div>
+
+  <div class="timer-card" id="timerCard">
+    <div class="timer-top">
+      <div>
+        <div class="mode-label" id="modeLbl">CONDUITE EN COURS</div>
+        <div class="timer-display" id="timerDisplay">00:00:00</div>
+        <div class="limit-label" id="limitLbl">Limite continue : 4h30</div>
+      </div>
+      <div class="ring-wrap">
+        <svg width="88" height="88" viewBox="0 0 88 88">
+          <circle cx="44" cy="44" r="36" fill="none" stroke="#1A2840" stroke-width="7"/>
+          <circle id="ringArc" cx="44" cy="44" r="36" fill="none" stroke="#FFAA00" stroke-width="7" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2"/>
+        </svg>
+        <div class="ring-center"><div class="ring-pct" id="ringPct">0%</div><div class="ring-sub">utilisé</div></div>
+      </div>
+    </div>
+    <div class="rest-panel" id="restPanel" style="display:none">
+      <div class="rest-types" id="restTypes"></div>
+      <div class="rest-end"><div class="s-label">Reprise possible</div><div class="rest-at" id="restAt">--</div><div class="rest-left" id="restLeft"></div></div>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn sec" onclick="doReset()" title="Remettre le chrono à zéro">↺</button>
+      <button class="ctrl-btn main" id="playBtn" onclick="doToggle()">▶</button>
+      <button class="ctrl-btn sec" onclick="doStop()" title="Terminer la session">⏹</button>
+    </div>
+    <div class="status-row">
+      <div><span class="s-label">Statut : </span><span class="status-text" id="statusTxt">En attente</span></div>
+      <div><span class="s-label">Reste : </span><span class="remain-label" id="remainLbl">4:30:00</span></div>
+    </div>
+  </div>
+
+  <div id="alertZone"></div>
+
+  <div class="section-card" id="notifCard">
+    <div class="auto-head">
+      <div class="section-title">🔔 ALERTES SUR L'ÉCRAN DU TÉLÉPHONE</div>
+      <button class="switch" id="notifSwitch" onclick="toggleNotif()" aria-label="Alertes sur l'écran du téléphone"></button>
+    </div>
+    <div class="auto-status" id="notifStatus">Pause à prévoir, fin de conduite du jour, amplitude, temps de travail, fin de repos : ROUTIA te prévient dans les notifications du téléphone.</div>
+    <div class="auto-opts" id="notifOpts">
+      <div class="auto-opt"><span>Chrono affiché dans les notifications, avec boutons rapides (Repos, Travail…)</span><button class="switch" id="notifStatusSwitch" onclick="toggleNotifStatus()" aria-label="Chrono affiché dans les notifications"></button></div>
+    </div>
+    <div class="auto-note">Les alertes arrivent même quand ROUTIA est fermée. Le chrono affiché dans les notifications se met à jour quand ROUTIA est ouverte.</div>
+  </div>
+
+  <div class="section-card" id="autoCard">
+    <div class="auto-head">
+      <div class="section-title">🛰 CHRONO AUTOMATIQUE (GPS)</div>
+      <button class="switch" id="autoSwitch" onclick="toggleAuto()" aria-label="Chrono automatique"></button>
+    </div>
+    <div class="auto-status" id="autoStatus">Le chrono passe tout seul en conduite quand le camion roule, et en pause quand il s'arrête.</div>
+    <div class="auto-opts hidden-opts" id="autoOpts">
+      <div class="auto-opt"><span>Garder l'écran allumé</span><button class="switch" id="awakeSwitch" onclick="toggleAwake()" aria-label="Garder l'écran allumé"></button></div>
+      <div class="auto-opt"><span>Arrêt compté après</span>
+        <select id="delaySel" onchange="setDelay(this.value)"><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option></select></div>
+    </div>
+    <div class="auto-note" id="autoNote"></div>
+  </div>
+
+  <div class="section-card"><div class="section-title">📊 BILAN RSE EN TEMPS RÉEL</div><div id="barsContainer"></div></div>
+  <div class="section-card" id="serviceCard"><div class="section-title">🧾 TEMPS DE SERVICE DU JOUR</div><div id="serviceBody"></div>
+    <div style="font-size:10.5px;color:#3A4D6A;margin-top:10px;line-height:1.4">Temps de service = conduite + travail + disponibilité. Code des transports : 12h max par jour (10h si travail entre 0h et 5h), pause de 30 min dès 6h, 45 min au-delà de 9h, pas plus de 6h d'affilée.</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:#8A9BBE">Max par semaine :
+      <select id="svcCat" onchange="RSE.setSvcCat(this.value);render()" style="flex:1;background:#0C1220;color:#E4EBF8;border:1px solid #1A2840;border-radius:8px;padding:6px;font-size:12px">
+        <option value="56">56h · Longue distance (grand routier)</option><option value="52">52h · Courte distance</option><option value="48">48h · Messagerie</option></select></div></div>
+  <div class="section-card"><div class="section-title">📅 SEMAINE EN COURS</div><div class="week-cols" id="weekCols"></div></div>
+  <div class="section-card" id="monthCard">
+    <div class="sessions-header"><div class="section-title" style="margin-bottom:0">🗓️ MON MOIS</div>
+      <select id="monthSel" onchange="renderMonth()" style="background:#0C1220;color:#E4EBF8;border:1px solid #1A2840;border-radius:8px;padding:5px 6px;font-size:12px"></select></div>
+    <div id="monthBody" style="margin-top:12px"></div>
+    <div style="font-size:10.5px;color:#3A4D6A;margin-top:10px;line-height:1.4">Compare avec ta fiche de paie : conduite + travail + dispo (carré barré) = tes heures de service du mois. Aide au suivi, le chronotachygraphe fait foi.</div>
+    <button onclick="location.href='paie.html?m='+document.getElementById('monthSel').value" style="margin-top:10px;width:100%;background:#FFAA00;color:#000;border:none;border-radius:10px;padding:10px;font-weight:800;font-size:13px">🧾 Vérifier ma fiche de paie</button>
+  </div>
+  <div class="section-card">
+    <div class="section-title">📋 RÈGLES RSE — CE 561/2006</div>
+    <div class="rse-grid">
+      <div class="rse-item"><span class="rse-key">Conduite continue max</span><span class="rse-val">4h30</span></div>
+      <div class="rse-item"><span class="rse-key">Pause minimum</span><span class="rse-val">45 min</span></div>
+      <div class="rse-item"><span class="rse-key">Conduite journalière</span><span class="rse-val">9h (10h 2×/sem.)</span></div>
+      <div class="rse-item"><span class="rse-key">Repos journalier min</span><span class="rse-val">11h</span></div>
+      <div class="rse-item"><span class="rse-key">Conduite hebdo max</span><span class="rse-val">56h</span></div>
+      <div class="rse-item"><span class="rse-key">Conduite bimensuelle</span><span class="rse-val">90h</span></div>
+    </div>
+  </div>
+  <div class="section-card">
+    <div class="sessions-header"><div class="section-title" style="margin-bottom:0">📝 MA JOURNÉE</div><div class="sessions-total" id="totalLbl">Total : 0h00</div></div>
+    <div id="sessionsList"><div class="no-sessions">Aucune session enregistrée</div></div>
+    <button class="add-period" onclick="openPeriod()">+ AJOUTER UNE PÉRIODE</button>
+    <div class="tacho-note">Touche une période pour la corriger · Aide au suivi, le chronotachygraphe fait foi</div>
+    <button class="reset-all" onclick="doResetAll()">Tout remettre à zéro (jour, semaine)</button>
+  </div>
+</div>
+
+<script src="rse.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { MODES, pad } = RSE;
+const fmt = s => pad(Math.floor(s/3600)) + ':' + pad(Math.floor(s%3600/60)) + ':' + pad(s%60);
+const fmtShort = s => { const h = Math.floor(s/3600), m = Math.floor(s%3600/60); return h > 0 ? h+'h'+pad(m)+'m' : m+'m'+pad(s%60)+'s'; };
+
+RSE.init();
+
+/* v6.7 : type de repos et heure de reprise possible */
+const DAYS_FR = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+function fmtAt(ms){
+  const d = new Date(ms), a = new Date(ms).setHours(0,0,0,0), b = new Date().setHours(0,0,0,0);
+  const dd = Math.round((a - b) / 86400000), t = pad(d.getHours()) + 'h' + pad(d.getMinutes());
+  return (dd === 0 ? "aujourd'hui" : dd === 1 ? 'demain' : DAYS_FR[d.getDay()] + ' ' + d.getDate()) + ' à ' + t;
+}
+function setRest(k){ RSE.setRestType(k); askNotif(); render(); }
+function askNotif(){ /* l'autorisation se donne dans la carte « Alertes sur l'écran du téléphone » */ }
+function restDone(RI){
+  const key = RI.start + '_' + RI.key;
+  try { if (localStorage.getItem('routia_rest_notified') === key) return; localStorage.setItem('routia_rest_notified', key); } catch {}
+  try { navigator.vibrate && navigator.vibrate([400,200,400,200,400]); } catch {}
+  try { const N = parent.ROUTIA_NOTIF; if (N) N.check(); } catch {}
+}
+
+/* v6.8 : alertes sur l'écran du téléphone (notif.js, chargé par l'accueil) */
+const NOTIF = () => { try { return parent.ROUTIA_NOTIF || null; } catch { return null; } };
+const notifCfg = () => { try { return Object.assign({ on:true, status:true }, JSON.parse(localStorage.getItem('routia_notif')) || {}); } catch { return { on:true, status:true }; } };
+const notifPerm = () => ('Notification' in window) ? Notification.permission : 'unsupported';
+function saveNotif(c){ try { localStorage.setItem('routia_notif', JSON.stringify(Object.assign(notifCfg(), c))); } catch {} const N = NOTIF(); if (N) N.check(true); renderNotif(); }
+async function toggleNotif(){
+  const p = notifPerm();
+  if (p === 'granted') { saveNotif({ on: !notifCfg().on }); return; }
+  if (p === 'default') {
+    const N = NOTIF();
+    let r = 'default';
+    if (N) r = await N.request(); else { try { r = await Notification.requestPermission(); } catch {} if (r === 'granted') saveNotif({ on:true }); }
+  }
+  notifHelp = notifPerm() !== 'granted';   /* demande refusée ou pas affichée : on explique quoi faire */
+  renderNotif();
+}
+let notifHelp = false;
+/* Au retour des réglages du téléphone, on revérifie l'autorisation */
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ if (notifPerm() === 'granted' && notifHelp){ notifHelp = false; saveNotif({ on:true }); } else renderNotif(); } });
+function toggleNotifStatus(){ saveNotif({ status: !notifCfg().status }); }
+function renderNotif(){
+  const p = notifPerm(), c = notifCfg(), on = p === 'granted' && c.on;
+  $('notifSwitch').classList.toggle('on', on);
+  $('notifStatusSwitch').classList.toggle('on', on && c.status);
+  $('notifOpts').style.display = on ? 'flex' : 'none';
+  $('notifStatus').textContent =
+      p === 'unsupported' ? "Ce téléphone ne permet pas les notifications pour ROUTIA."
+    : p === 'denied' ? "Notifications bloquées. Autorise-les dans les réglages du téléphone : Applications > ROUTIA > Notifications."
+    : on ? "Activées, même appli fermée : pause dans 30 et 15 min, 4h30 atteintes, fin de conduite du jour, pause validée, fin de repos."
+    : p === 'granted' ? "Désactivées. Touche l'interrupteur pour recevoir les alertes du chrono."
+    : "Touche l'interrupteur et accepte : ROUTIA te préviendra dans les notifications du téléphone (pause, fin de journée, fin de repos).";
+  const st = $('notifStatus');
+  if (notifHelp && p !== 'granted'){
+    st.textContent = (p === 'denied' ? "⚠️ Les notifications sont bloquées pour ROUTIA. " : "⚠️ Le téléphone n'a pas affiché la demande. ")
+      + "Ouvre les Réglages du téléphone › Applications › ROUTIA › Notifications › Autoriser, puis reviens ici. "
+      + "Si tu utilises ROUTIA dans Chrome : touche le cadenas à gauche de l'adresse › Notifications › Autoriser.";
+    st.style.color = '#FFAA00';
+  } else st.style.color = '';
+}
+function renderRest(s, el, RI){
+  const p = $('restPanel');
+  if (!RI) { p.style.display = 'none'; return; }
+  p.style.display = 'block';
+  if (!p.dataset.built) {
+    $('restTypes').innerHTML = Object.entries(RSE.REST_TYPES).map(([k, R]) =>
+      `<button class="rest-type" data-k="${k}" onclick="setRest('${k}')"><b>${R.h}h</b><span>${R.short}</span></button>`).join('');
+    p.dataset.built = 1;
+  }
+  document.querySelectorAll('.rest-type').forEach(b => b.classList.toggle('on', b.dataset.k === RI.key));
+  const at = $('restAt'), lf = $('restLeft');
+  if (!s.running && el === 0) { at.textContent = '—'; at.style.color = ''; lf.textContent = 'Choisis ton type de repos, puis appuie sur ▶'; lf.style.color = ''; return; }
+  at.textContent = fmtAt(RI.endAt);
+  const left = Math.ceil((RI.endAt - Date.now()) / 1000);
+  if (left > 0) { at.style.color = ''; lf.style.color = ''; lf.textContent = 'Encore ' + fmtShort(left) + (s.running ? '' : ' (chrono arrêté)'); }
+  else { at.style.color = '#00E87A'; lf.style.color = '#00E87A'; lf.textContent = '✅ Repos minimum fait : tu peux repartir'; if (s.running) restDone(RI); }
+}
+
+function setMode(m){ RSE.setMode(m); render(); }
+function doToggle(){ RSE.toggle(); render(); }
+function doStop(){ RSE.stop(); render(); }
+function doReset(){ RSE.reset(); render(); }
+function doResetAll(){ if (confirmReset()) { RSE.resetAll(); render(); } }
+function confirmReset(){ const b = document.querySelector('.reset-all'); if (b.dataset.armed) return true; b.dataset.armed = 1; b.textContent = 'Appuie encore pour confirmer'; b.style.color = '#FF3355'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Tout remettre à zéro (jour, semaine)'; b.style.color = ''; }, 4000); return false; }
+
+function render(){
+  const s = RSE.state(), M = MODES[s.mode], el = RSE.elapsed(s), T = RSE.totals(s);
+  const n = new Date(); $('clockDisplay').textContent = pad(n.getHours())+':'+pad(n.getMinutes())+':'+pad(n.getSeconds());
+
+  Object.keys(MODES).forEach(k => { const b = $('btn-'+k); const on = k === s.mode;
+    b.classList.toggle('active', on); b.style.background = on ? MODES[k].color : 'transparent'; });
+  const card = $('timerCard'); card.style.setProperty('--glow-color', M.glowColor);
+  $('modeLbl').textContent = M.label; $('limitLbl').textContent = M.limitLbl;
+  if (autoCfg().on) $('modeLbl').insertAdjacentHTML('beforeend', '<span class="auto-badge">AUTO</span>');
+  const pb = $('playBtn'); pb.style.background = M.btnBg; pb.style.color = M.btnColor; pb.style.boxShadow = '0 6px 24px ' + M.btnShadow;
+  pb.textContent = s.running ? '⏸' : '▶';
+  $('statusTxt').textContent = s.running ? 'En cours' : (el > 0 ? 'En pause' : 'En attente');
+  $('statusTxt').style.color = s.running ? M.color : (el > 0 ? '#FFE000' : '#3A4D6A');
+
+  const isRest = s.mode === 'rest', RI = isRest ? RSE.restInfo(s) : null;
+  const maxSec = isRest ? RI.hours * 3600 : M.maxSec;
+  if (isRest) { $('modeLbl').firstChild.textContent = RI.label.toUpperCase(); $('limitLbl').textContent = 'Repos minimum : ' + RI.hours + 'h'; }
+  renderRest(s, el, RI);
+  { let el2 = $('svcLive'); if (!el2) { el2 = document.createElement('div'); el2.id = 'svcLive'; el2.style.cssText = 'margin:12px 0 2px;padding:9px 12px;background:#080C14;border:1px solid #1A2840;border-radius:12px'; $('timerCard').querySelector('.timer-top').after(el2); }
+    const sl = svcLiveHTML(s); el2.innerHTML = sl; el2.style.display = sl ? '' : 'none'; }
+  const ref = s.mode === 'drive' ? T.continuous : el;
+  const pct = Math.min(Math.round(ref / maxSec * 100), 100);
+  const over = pct >= 100 && !isRest, warn = pct >= 80 && pct < 100 && !isRest, ac = over ? '#FF3355' : warn ? '#FFE000' : M.color;
+  $('timerDisplay').textContent = fmt(el); $('timerDisplay').style.color = ac;
+  $('ringPct').textContent = pct + '%'; $('ringPct').style.color = ac;
+  $('ringArc').style.stroke = ac; $('ringArc').style.strokeDashoffset = String(226.2 * (1 - pct/100));
+  const remain = Math.max(0, maxSec - ref);
+  $('remainLbl').textContent = fmt(remain); $('remainLbl').style.color = isRest ? M.color : remain < 900 ? '#FF3355' : remain < 1800 ? '#FFE000' : M.color;
+  card.style.animation = over ? 'critPulse 1s ease infinite' : 'none'; card.style.borderColor = over ? '#FF3355' : M.color + '60';
+
+  renderBars(T); renderService(s); renderAlerts(T); renderWeek(T); renderSessions(s); renderAuto(); renderNotif();
+}
+
+const BARS = [
+  { key:'continuous', label:'Conduite continue',     max:4.5*3600, color:'#FFAA00' },
+  { key:'daily',      label:'Conduite journalière',  max:9*3600,   color:'#00DFFF' },
+  { key:'weekly',     label:'Conduite hebdomadaire', max:56*3600,  color:'#00E87A' },
+  { key:'biweekly',   label:'Bimensuelle',           max:90*3600,  color:'#AA55FF' },
+];
+/* Petite ligne sous la barre journalière : extensions à 10h de la semaine */
+function extNote(T){
+  const txt = T.extToday ? `⏱️ Extension 10h en cours · ${T.extLeft - 1} restante${T.extLeft - 1 > 1 ? 's' : ''} cette semaine`
+    : T.extLeft > 0 ? `10h possible ${T.extLeft === 2 ? '2 fois' : '1 fois'} cette semaine (${T.extLeft}/2 restante${T.extLeft > 1 ? 's' : ''})`
+    : `Plus d'extension à 10h cette semaine (2/2 utilisées)`;
+  const col = T.extLeft > 0 ? '#8A9BBE' : '#FF6680';
+  return `<div style="font-size:11px;color:${col};margin-top:5px">${txt}</div>`;
+}
+
+/* v8.7 : temps de service en direct (demande d'Adrien) : où j'en suis et combien il me reste avant 12h (10h si travail entre 0h et 5h) */
+function svcLiveHTML(s){
+  const W = RSE.shift ? RSE.shift(s) : null;
+  if (!W) return '';
+  const max = W.night ? 10 * 3600 : 12 * 3600, left = Math.max(0, max - W.work), P = n => String(n).padStart(2, '0');
+  const H = x => Math.floor(x / 3600) + 'h' + P(Math.floor(x % 3600 / 60));
+  const end = new Date(Date.now() + left * 1000), c = left <= 0 ? '#FF3355' : left <= 3600 ? '#FFE000' : '#00DFFF';
+  const fin = left > 0 ? 'fin au plus tard ' + P(end.getHours()) + 'h' + P(end.getMinutes()) : 'limite atteinte : arrête le travail';
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:10px;letter-spacing:1.4px;color:#8A9BBE">🧾 SERVICE</span>'
+    + '<span style="font-family:\'Courier New\',monospace;font-weight:700;font-size:16px;color:' + c + '">' + H(W.work) + '<span style="font-size:11px;color:#8A9BBE"> / ' + H(max) + '</span></span>'
+    + '<span style="font-size:12px;color:' + c + ';font-weight:700">reste ' + H(left) + '</span></div>'
+    + '<div style="font-size:10.5px;color:#8A9BBE;margin-top:3px">Coupures ' + H(W.pauseTot) + ' · ' + fin + (W.night ? ' · nuit (0h-5h)' : '') + '</div>';
+}
+function renderService(s){
+  try { const sc = $('svcCat'); if (sc && document.activeElement !== sc) sc.value = String(RSE.svcMax() / 3600); } catch {}
+  const W = RSE.shift ? RSE.shift(s) : null, box = $('serviceBody');
+  if (!W){ const WS0 = RSE.weekService ? RSE.weekService(s) : 0, WM0 = RSE.svcMax ? RSE.svcMax() : 52 * 3600;
+    box.innerHTML = '<div style="font-size:12px;color:#8A9BBE">Pas de journée de travail en cours.</div><div style="font-size:12px;color:#8A9BBE;margin-top:6px">Service de la semaine : <b style="color:#E4EBF8">' + Math.floor(WS0 / 3600) + 'h' + pad(Math.floor(WS0 % 3600 / 60)) + '</b> / ' + WM0 / 3600 + 'h</div>'; return; }
+  const max = W.night ? 10 * 3600 : 12 * 3600, hmS = x => Math.floor(x / 3600) + 'h' + pad(Math.floor(x % 3600 / 60));
+  const needPause = W.work > 9 * 3600 ? 45 * 60 : W.work > 6 * 3600 ? 30 * 60 : (W.work > 5 * 3600 ? 30 * 60 : 0);
+  const row = (lbl, v, m, txt) => { const p = Math.min(100, v / m * 100), c = p >= 100 ? '#FF3355' : p >= 85 ? '#FFE000' : '#00DFFF';
+    return `<div class="bar-row"><div class="bar-header"><span class="bar-label">${lbl}</span><span class="bar-value" style="color:${c}">${txt || hmS(v) + ' / ' + hmS(m)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${c};height:100%;border-radius:4px"></div></div></div>`; };
+  let next = '';
+  if (W.pauseTot < 30 * 60 && W.work < 6 * 3600) next = `☕ Pause de 30 min à prendre avant <b>${hhmmAt((6 * 3600 - W.work))}</b> (6h de service)`;
+  else if (W.pauseTot < 30 * 60) next = '<span style="color:#FF3355">🛑 Plus de 6h de service : pause de 30 min obligatoire maintenant</span>';
+  else if (W.pauseTot < 45 * 60 && W.work < 9 * 3600) next = `☕ Encore ${hmS(45 * 60 - W.pauseTot)} de pause avant <b>${hhmmAt(9 * 3600 - W.work)}</b> (9h de service)`;
+  else if (W.run >= 6 * 3600) next = '<span style="color:#FF3355">🛑 Plus de 6h de service d\'affilée : pause d\'au moins 15 min maintenant</span>';
+  else if (W.run >= 5.5 * 3600) next = `⚠️ 6h de service d'affilée à <b>${hhmmAt(6 * 3600 - W.run)}</b> : prévois au moins 15 min de pause`;
+  else if (W.work < max) next = `🏁 Fin du service au plus tard à <b>${hhmmAt(max - W.work)}</b>`;
+  else next = `<span style="color:#FF3355">🛑 ${hmS(max)} de service atteintes : arrête le travail</span>`;
+  const WS = RSE.weekService ? RSE.weekService(s) : 0, WM = RSE.svcMax ? RSE.svcMax() : 52 * 3600;
+  box.innerHTML = row('Temps de service', W.work, max)
+    + row('Service de la semaine', WS, WM)
+    + row('Pauses prises', W.pauseTot, Math.max(needPause, 30 * 60), hmS(W.pauseTot) + (needPause ? ' / ' + hmS(needPause) + ' requises' : ''))
+    + `<div style="font-size:12px;color:#E4EBF8;margin-top:10px">${next}</div>`
+    + `<div style="font-size:11px;color:#8A9BBE;margin-top:6px">Journée commencée à ${pad(new Date(W.start).getHours())}h${pad(new Date(W.start).getMinutes())}${W.night ? ' · travail de nuit (0h-5h)' : ''}</div>`;
+}
+function hhmmAt(sec){ const d = new Date(Date.now() + sec * 1000); return pad(d.getHours()) + 'h' + pad(d.getMinutes()); }
+function renderBars(T){
+  $('barsContainer').innerHTML = BARS.map(b => {
+    const max = b.key === 'daily' ? T.dailyMax : b.max;
+    const v = T[b.key] || 0, pct = Math.min(v / max * 100, 100);
+    const bc = pct >= 100 ? '#FF3355' : pct >= 80 ? '#FFE000' : b.color;
+    const vH = v >= 3600 ? (v/3600).toFixed(1)+'h' : Math.round(v/60)+'min';
+    return `<div class="bar-row"><div class="bar-header"><span class="bar-label">${b.label}</span>
+      <span class="bar-value" style="color:${bc}">${vH} / ${max % 3600 ? Math.floor(max/3600) + 'h' + String(max % 3600 / 60).padStart(2,'0') : max/3600 + 'h'}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${bc};box-shadow:0 0 6px ${bc}60"></div></div>${b.key === 'daily' ? extNote(T) : ''}</div>`;
+  }).join('');
+}
+
+function box(type, bl, bg, ic, title, body, tc){ return {type, bl, bg, ic, title, body, tc}; }
+function renderAlerts(T){
+  const a = [], c = T.continuous / (4.5*3600), d = T.daily / (9*3600), w = T.weekly / (56*3600);
+  if (c >= 1) a.push(box('crit','#FF3355','#200810','🚨','ARRÊT IMMÉDIAT OBLIGATOIRE','Vous avez atteint 4h30 de conduite continue. Pause de 45 min minimum (ou 15 min puis 30 min).','#FF6680'));
+  else if (c >= .9) a.push(box('warn','#FFE000','#181000','⚠️',`Pause obligatoire dans ${fmt(Math.max(0, 4.5*3600 - T.continuous))}`,'Préparez votre prochain arrêt. Pause de 45 minutes minimum requise (art. 7 — CE 561/2006).','#FFE87A'));
+  else if (c >= .78) a.push(box('info','#00DFFF','#030C14','ℹ️',`Pensez à votre pause dans ${fmt(Math.max(0, 4.5*3600 - T.continuous))}`,'Vous approchez de la limite de conduite continue autorisée.','#60DFFF'));
+  const NINE = 9*3600, TEN = 10*3600;
+  if (T.daily >= TEN || (T.daily >= NINE && T.extLeft === 0))
+    a.push(box('crit','#FF3355','#200810','🛑', T.daily >= TEN ? 'Journée de conduite terminée — 10h atteintes' : 'Journée de conduite terminée — 9h atteintes',
+      T.daily >= TEN ? 'Maximum absolu atteint. Repos journalier obligatoire.' : "Tes 2 extensions à 10h de la semaine sont déjà utilisées. Repos journalier obligatoire.",'#FF6680'));
+  else if (T.daily >= NINE)
+    a.push(box('warn','#FFE000','#181000','⏱️',`Extension à 10h en cours — reste ${fmt(Math.max(0, TEN - T.daily))}`,
+      `Tu as dépassé 9h : ça compte comme une de tes 2 extensions de la semaine. Après celle-ci : ${T.extLeft - 1} restante${T.extLeft - 1 > 1 ? 's' : ''}.`,'#FFE87A'));
+  else if (d >= .9)
+    a.push(box('warn','#FFE000','#181000','⚡',`Limite journalière bientôt atteinte (${Math.round(d*100)}%)`,
+      `Reste : ${fmt(Math.max(0, NINE - T.daily))} avant 9h.` + (T.extLeft > 0 ? ` Tu peux aller jusqu'à 10h (${T.extLeft} extension${T.extLeft > 1 ? 's' : ''} restante${T.extLeft > 1 ? 's' : ''} cette semaine).` : ' Plus d\'extension à 10h possible cette semaine.'),'#FFE87A'));
+  if (w >= 1) a.push(box('crit','#FF3355','#200810','📅','Limite hebdomadaire 56h atteinte','Repos hebdomadaire de 45h minimum obligatoire.','#FF6680'));
+  else if (w >= .88) a.push(box('warn','#FFE000','#181000','📊',`Limite hebdomadaire à ${Math.round(w*100)}%`,`Il reste ${fmt(Math.max(0, 56*3600 - T.weekly))} cette semaine.`,'#FFE87A'));
+  const key = a.map(x => x.title.replace(/\d/g,'')).join('|');
+  const z = $('alertZone');
+  if (z.dataset.key === key && a.length) { z.querySelectorAll('.alert-title').forEach((t, i) => t.textContent = a[i].title); return; }
+  z.dataset.key = key;
+  z.innerHTML = a.map(x => `<div class="alert-box ${x.type === 'crit' ? 'crit' : ''}" style="background:${x.bg};border-left-color:${x.bl}">
+    <div class="alert-icon">${x.ic}</div><div><div class="alert-title" style="color:${x.tc}">${x.title}</div><div class="alert-body" style="color:${x.tc}99">${x.body}</div></div></div>`).join('');
+}
+
+function renderWeek(T){
+  $('weekCols').innerHTML = ['L','M','M','J','V','S','D'].map((d, i) => {
+    const v = T.weekDays[i] || 0, pct = Math.min(v / (9*3600) * 100, 100), col = i === T.todayIdx ? '#FFAA00' : '#00DFFF';
+    const vH = v > 0 ? (v >= 3600 ? (v/3600).toFixed(1)+'h' : Math.round(v/60)+'m') : '';
+    return `<div class="week-col"><div class="week-day ${i === T.todayIdx ? 'today' : ''}">${d}</div>
+      <div class="week-bar-wrap"><div class="week-bar-fill" style="height:${pct}%;background:${col}"></div></div><div class="week-val">${vH}</div></div>`;
+  }).join('');
+}
+
+/* ── Ma journée : liste des périodes, touche pour corriger ── */
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const TAGS = { auto:'auto', manuel:'ajouté', corrige:'corrigé', 'trou-gps':'sans GPS' };
+let lastSess = '';
+function renderSessions(s){
+  const sig = s.sessions.map(x => x.id + x.mode + x.start + x.end + (x.edited ? 1 : 0)).join('|');
+  if (sig === lastSess) return; lastSess = sig;
+  if (!s.sessions.length) { $('sessionsList').innerHTML = '<div class="no-sessions">Aucune session enregistrée</div>'; $('totalLbl').textContent = 'Total : 0h00'; return; }
+  $('totalLbl').textContent = 'Total : ' + fmtShort(s.sessions.reduce((a, x) => a + x.dur, 0));
+  $('sessionsList').innerHTML = s.sessions.map(x => {
+    const tag = x.edited ? 'modifié' : TAGS[x.src];
+    return `<div class="session-row" onclick="openPeriod('${x.id}')"><div class="session-dot" style="background:${x.color}"></div><div class="session-emoji">${x.emoji}</div>
+      <div class="session-info"><div class="session-name" style="color:${x.color}">${x.name}${tag ? `<span class="session-tag">${tag}</span>` : ''}</div><div class="session-time">${hm(x.start)} → ${hm(x.end)}</div></div>
+      <div class="session-dur" style="color:${x.color}">${fmtShort(x.dur)}</div><div class="session-edit">✎</div></div>`; }).join('');
+}
+
+/* ── Fenêtre Ajouter / Modifier une période ── */
+let pMode = 'pause';
+function toMs(v){ if (!v) return NaN; const [h, m] = v.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); }
+function openPeriod(id){
+  closePeriod();
+  const s = RSE.state(), x = id ? s.sessions.find(p => p.id === id) : null;
+  if (id && !x) return;
+  pMode = x ? x.mode : 'pause';
+  const now = Date.now(), start = x ? x.start : Math.max(now - 45*60000, new Date().setHours(0,0,0,0)), end = x ? x.end : now;
+  const sh = document.createElement('div');
+  sh.className = 'psheet'; sh.id = 'psheet';
+  sh.onclick = e => { if (e.target === sh) closePeriod(); };
+  sh.innerHTML = `<div class="card">
+    <h3>${x ? 'Corriger la période' : 'Ajouter une période'}</h3>
+    <div class="modes">${Object.entries(MODES).map(([k, M]) => `<button data-m="${k}" onclick="pickMode('${k}')"><span>${M.emoji}</span>${k === 'dispo' ? 'Dispo' : M.name}</button>`).join('')}</div>
+    <div class="times">
+      <div><label>Début</label><input type="time" id="pStart" value="${hm(start)}"></div>
+      <div><label>Fin</label><input type="time" id="pEnd" value="${hm(end)}"></div>
+    </div>
+    <div class="perr" id="pErr"></div>
+    <div class="acts"><button onclick="closePeriod()">Annuler</button><button class="ok" onclick="savePeriod('${x ? x.id : ''}')">Enregistrer</button></div>
+    ${x ? `<button class="del" id="pDel" onclick="delPeriod('${x.id}')">Supprimer cette période</button>` : ''}
+  </div>`;
+  document.body.appendChild(sh);
+  pickMode(pMode);
+}
+function pickMode(m){
+  pMode = m;
+  document.querySelectorAll('#psheet .modes button').forEach(b => { const on = b.dataset.m === m;
+    b.classList.toggle('on', on); b.style.background = on ? MODES[b.dataset.m].color : ''; });
+}
+function savePeriod(id){
+  const a = toMs($('pStart').value), b = toMs($('pEnd').value);
+  if (isNaN(a) || isNaN(b)) return $('pErr').textContent = 'Indique une heure de début et de fin.';
+  const err = id ? RSE.updatePeriod(id, pMode, a, b) : RSE.addPeriod(pMode, a, b);
+  if (err) return $('pErr').textContent = err;
+  closePeriod(); lastSess = ''; render();
+}
+function delPeriod(id){
+  const b = $('pDel');
+  if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Appuie encore pour supprimer'; return; }
+  RSE.deletePeriod(id); closePeriod(); lastSess = ''; render();
+}
+function closePeriod(){ const s = $('psheet'); if (s) s.remove(); }
+
+/* ── Chrono automatique (GPS) : réglages ── */
+const AUTO_KEY = 'routia_auto';
+const autoCfg = () => { try { return Object.assign({ on:true, awake:true, stopDelay:120 }, JSON.parse(localStorage.getItem(AUTO_KEY)) || {}); } catch { return { on:true, awake:true, stopDelay:120 }; } };
+function saveAuto(c){ try { localStorage.setItem(AUTO_KEY, JSON.stringify(c)); } catch {} if (window.parent && parent.ROUTIA_AUTO) parent.ROUTIA_AUTO.apply(); renderAuto(); }
+function toggleAuto(){
+  const c = autoCfg();
+  if (c.on) { c.on = false; return saveAuto(c); }
+  if (!('geolocation' in navigator)) return $('autoNote').textContent = "Ce téléphone ne donne pas accès au GPS.";
+  $('autoNote').textContent = 'Autorise la localisation pour ROUTIA…';
+  navigator.geolocation.getCurrentPosition(
+    () => { c.on = true; saveAuto(c); },
+    e => { $('autoNote').textContent = e.code === 1
+      ? "Localisation refusée. Autorise-la pour ROUTIA dans les réglages du téléphone (Applis → ROUTIA → Autorisations)."
+      : "GPS indisponible pour l'instant. Réessaie à l'extérieur."; },
+    { enableHighAccuracy:true, timeout:20000 });
+}
+function toggleAwake(){ const c = autoCfg(); c.awake = !c.awake; saveAuto(c); }
+function setDelay(v){ const c = autoCfg(); c.stopDelay = Number(v) || 120; saveAuto(c); }
+function renderAuto(){
+  const c = autoCfg();
+  $('autoSwitch').classList.toggle('on', c.on);
+  $('awakeSwitch').classList.toggle('on', c.awake);
+  $('delaySel').value = String(c.stopDelay);
+  $('autoOpts').style.display = c.on ? '' : 'none';
+  let st = null; try { st = JSON.parse(localStorage.getItem('routia_auto_status')); } catch {}
+  const g = st && st.gps;
+  $('autoStatus').textContent = !c.on ? "Le chrono passe tout seul en conduite quand le camion roule, et en pause quand il s'arrête."
+    : g === 'ok' ? '🟢 GPS OK — suivi automatique actif'
+    : g === 'weak' ? '🟡 Signal GPS faible — le chrono garde son état'
+    : g === 'denied' ? '🔴 Localisation refusée — autorise-la dans les réglages du téléphone'
+    : '⚪ En attente du GPS…';
+  if (c.on) $('autoNote').textContent = "Garde ROUTIA ouverte pendant la conduite (téléphone sur support, en charge). Tu peux toujours changer le mode à la main.";
+  else if ($('autoNote').textContent.startsWith('Garde')) $('autoNote').textContent = '';
+}
+
+render();
+setInterval(render, 1000);
+
+/* v8.8 : Mon mois — totaux du mois pour comparer avec la fiche de paie */
+const fmtH = s => Math.floor(s / 3600) + 'h' + pad(Math.floor(s % 3600 / 60));
+const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const JOURS = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
+let monthOpen = false;
+function renderMonth(){
+  const s = RSE.state(), sel = $('monthSel'), list = RSE.months(s);
+  const cur = sel.value && list.includes(sel.value) ? sel.value : list[0];
+  if (sel.dataset.sig !== list.join()) {
+    sel.innerHTML = list.map(m => { const [y, mo] = m.split('-'); return `<option value="${m}">${MOIS[+mo - 1]} ${y}</option>`; }).join('');
+    sel.dataset.sig = list.join();
+  }
+  sel.value = cur;
+  const { days, tot } = RSE.month(cur, s);
+  const tile = (ic, lbl, v, col) => `<div style="background:#080C14;border:1px solid #1A2840;border-radius:12px;padding:10px"><div style="font-size:10px;color:#8A9BBE;letter-spacing:.5px">${ic} ${lbl}</div><div style="font-family:'Courier New',monospace;font-size:20px;font-weight:700;color:${col};margin-top:4px">${fmtH(v)}</div></div>`;
+  let h = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    ${tile('🚛','CONDUITE', tot.d, '#FFAA00')}${tile('⚒️','TRAVAIL', tot.w, '#FF6B35')}
+    ${tile('▨','DISPO (carré barré)', tot.a, '#AA55FF')}${tile('🧾','TOTAL SERVICE', tot.svc, '#00E87A')}</div>`;
+  if (tot.x > 0) h += `<div style="font-size:11px;color:#8A9BBE;margin-top:8px">Dont ${fmtH(tot.x)} de travail + dispo non détaillés (jours d'avant la mise à jour).</div>`;
+  h += `<div style="font-size:12px;color:#8A9BBE;margin-top:10px">${tot.n} jour${tot.n > 1 ? 's' : ''} travaillé${tot.n > 1 ? 's' : ''}</div>`;
+  if (days.length) {
+    h += `<button onclick="monthOpen=!monthOpen;renderMonth()" style="margin-top:10px;width:100%;background:transparent;border:1px solid #1A2840;border-radius:10px;padding:8px;color:#E4EBF8;font-size:12px">${monthOpen ? 'Masquer le détail ▴' : 'Voir le détail jour par jour ▾'}</button>`;
+    if (monthOpen) h += '<div style="margin-top:8px">' + days.slice().reverse().map(e => {
+      const d = new Date(e.k + 'T12:00:00');
+      const parts = [e.d ? '🚛 ' + fmtH(e.d) : '', e.w ? '⚒️ ' + fmtH(e.w) : '', e.a ? '▨ ' + fmtH(e.a) : '', e.x ? '⚒️▨ ' + fmtH(e.x) : ''].filter(Boolean).join(' · ');
+      return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid #111928;font-size:12px"><div><b style="color:#E4EBF8">${JOURS[d.getDay()]} ${d.getDate()}</b><div style="color:#8A9BBE;font-size:11px;margin-top:2px">${parts}</div></div><div style="font-family:'Courier New',monospace;color:#00E87A;font-weight:700;white-space:nowrap">${fmtH(e.svc)}</div></div>`;
+    }).join('') + '</div>';
+  } else h += '<div class="no-sessions" style="margin-top:8px">Pas encore de temps enregistré ce mois-ci</div>';
+  $('monthBody').innerHTML = h;
+}
+renderMonth();
+setInterval(renderMonth, 30000);
+window.addEventListener('storage', renderMonth);
+document.addEventListener('visibilitychange', renderMonth);
+window.addEventListener('storage', render);
+document.addEventListener('visibilitychange', render);
+</script>
+<script src="legal.js" data-src="https://eur-lex.europa.eu/eli/reg/2006/561/oj" data-label="Règlement (CE) 561/2006 (EUR-Lex)"></script>
+</body>
+</html>

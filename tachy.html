@@ -140,7 +140,7 @@
 <div id="app">
 
   <div class="header">
-    <a class="back" href="index.html" id="backLink" aria-label="Retour">‹</a>
+    <a aria-label='Retour' class='back' href='/' id='backLink'>‹</a>
     <div class="logo">ROUT<span>IA</span></div>
     <span class="beta">BÊTA</span>
   </div>
@@ -787,6 +787,28 @@ class BleItsTransport {
         }
       }
     }catch(e){ log('er', 'TEST · service téléchargement : ' + e.message); }
+    /* v8.5 : services visibles, fiche d'identité (version du logiciel) et écoute de tous les canaux « indicate » */
+    try{ log('in', 'TEST · services visibles : ' + (await this.gatt.getPrimaryServices()).map(x => x.uuid.slice(0, 8)).join(', ')); }catch(e){ log('er', 'TEST · services : ' + e.message); }
+    try{
+      const di = await this.gatt.getPrimaryService('device_information');
+      const names = { 0x2a29:'fabricant', 0x2a24:'modèle', 0x2a25:'n° série', 0x2a27:'matériel', 0x2a26:'firmware', 0x2a28:'logiciel' };
+      for (const c of await di.getCharacteristics()){
+        const k = parseInt(c.uuid.slice(4, 8), 16);
+        try{ const v = new Uint8Array((await c.readValue()).buffer);
+          log('in', 'TEST · ' + (names[k] || c.uuid.slice(0, 8)) + ' : ' + (String.fromCharCode(...v).replace(/[^\x20-\x7E]/g, '').trim() || hex(v))); }
+        catch(e){ log('er', 'TEST · lecture ' + c.uuid.slice(0, 8) + ' : ' + e.message); }
+      }
+    }catch(e){ log('er', 'TEST · fiche d\'identité : ' + e.message); }
+    try{
+      const vs = await this.gatt.getPrimaryService(ITS.vdo);
+      for (const c of await vs.getCharacteristics()){
+        log('in', 'TEST · service VDO ' + c.uuid.slice(0, 8) + ' : ' + props(c));
+        if (c.properties.notify || c.properties.indicate){
+          c.addEventListener('characteristicvaluechanged', e => log('rx', '← [VDO ' + c.uuid.slice(0, 4) + '] ' + hex(new Uint8Array(e.target.value.buffer))));
+          try{ await c.startNotifications(); }catch(e){ log('er', 'TEST · abonnement VDO : ' + e.message); }
+        }
+      }
+    }catch(e){ log('in', 'TEST · pas de service VDO (normal sur Stoneridge)'); }
     for (const c of await (this.svc.getCharacteristics ? this.svc.getCharacteristics() : Promise.resolve([])).catch(() => [])) log('in', 'TEST · service diag ' + c.uuid.slice(0, 8) + ' : ' + props(c));
     const tries = [
       ['Présence (3E 00)', [1, 1, 0x3E, 0x00]],
@@ -804,8 +826,9 @@ class BleItsTransport {
       await this.writeCredits(4); await sleep(400);
       log('tx', '→ ' + hex(bytes));
       try{ await this.fifo.writeValueWithoutResponse(Uint8Array.from(bytes)); }catch(e){ log('er', 'écriture : ' + e.message); }
-      await sleep(3500);
+      await sleep(5000);
     }
+    log('in', 'Attente de réponses tardives (15 s)…'); await sleep(15000);
     log('in', 'TEST terminé : copie le journal et envoie-le.');
   }
   async close(){ this.closing = true; try{ await this.writeCredits(0xFF); }catch{} try{ this.gatt?.disconnect(); }catch{} }

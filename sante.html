@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Santé — ROUTIA</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s2:#0C1220;--border:#1A2840;--amber:#FFAA00;--red:#FF3355;--green:#00E87A;--cyan:#00DFFF;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+  body{padding:16px 14px 30px}
+  ::-webkit-scrollbar{display:none} *{scrollbar-width:none}
+  @keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  h1{font-size:22px}
+  .lead{font-size:12px;color:var(--textD);margin:4px 0 18px}
+  h2{font-size:11px;letter-spacing:1.6px;color:var(--textD);margin:22px 0 10px;font-weight:800}
+  .sos{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .call{display:block;text-decoration:none;color:var(--text);background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:12px;animation:up .3s ease both}
+  .call b{display:block;font-size:24px;font-family:'Courier New',monospace}
+  .call span{font-size:11px;color:var(--textD)}
+  .call.red{border-color:#5A1A25;background:#1A060A}.call.red b{color:var(--red)}
+  .call.amber b{color:var(--amber)} .call.cyan b{color:var(--cyan)} .call.green b{color:var(--green)}
+  .card{background:var(--s2);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px;animation:up .3s ease both}
+  .card h3{font-size:15px;margin-bottom:8px}
+  .card ul{list-style:none}
+  .card li{font-size:13px;line-height:1.5;color:#C9D3E8;padding-left:18px;position:relative;margin:5px 0}
+  .card li::before{content:'›';position:absolute;left:4px;color:var(--amber);font-weight:900}
+  /* Minuteur de pause active */
+  .timer{text-align:center}
+  .timer .t{font-family:'Courier New',monospace;font-size:42px;font-weight:700;color:var(--amber);margin:6px 0}
+  .timer .step{font-size:14px;min-height:40px;color:var(--text)}
+  .timer button{margin-top:10px;background:var(--amber);border:none;border-radius:12px;color:#040608;font-weight:800;padding:12px 22px;font-size:14px;font-family:inherit}
+  .bar{height:6px;border-radius:3px;background:var(--border);overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;width:0;background:var(--amber);transition:width 1s linear}
+  .water{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .water button{width:38px;height:44px;border-radius:10px;border:1px solid var(--border);background:var(--bg);font-size:18px;filter:grayscale(1) opacity(.45)}
+  .water button.on{filter:none;border-color:var(--cyan)}
+  .small{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<h1>💊 Santé & bien-être</h1>
+<p class="lead">Prendre soin de toi, c'est aussi rouler en sécurité.</p>
+
+<h2>🚨 NUMÉROS D'URGENCE</h2>
+<div class="sos">
+  <a class="call red" href="tel:112"><b>112</b><span>Urgence (toute l'Europe)</span></a>
+  <a class="call red" href="tel:15"><b>15</b><span>SAMU — urgence médicale</span></a>
+  <a class="call amber" href="tel:18"><b>18</b><span>Pompiers</span></a>
+  <a class="call amber" href="tel:17"><b>17</b><span>Police / Gendarmerie</span></a>
+  <a class="call cyan" href="tel:116117"><b>116 117</b><span>Médecin de garde (selon région)</span></a>
+  <a class="call cyan" href="tel:3237"><b>3237</b><span>Pharmacie de garde</span></a>
+  <a class="call green" href="sms:114"><b>114</b><span>Urgence par SMS (sourds, malentendants)</span></a>
+  <a class="call green" href="tel:3114"><b>3114</b><span>Écoute en cas de détresse, 24h/24</span></a>
+</div>
+
+<h2>🤸 PAUSE ACTIVE — 3 MINUTES</h2>
+<div class="card timer">
+  <div class="t" id="t">03:00</div>
+  <div class="step" id="step">À faire pendant ta pause, camion à l'arrêt et frein serré.</div>
+  <div class="bar"><i id="bar"></i></div>
+  <button id="go" onclick="toggle()">DÉMARRER</button>
+</div>
+
+<h2>💧 HYDRATATION DU JOUR</h2>
+<div class="card">
+  <h3>Objectif : 8 verres d'eau</h3>
+  <div class="water" id="water"></div>
+  <p class="small">Touche un verre à chaque fois que tu bois. Le compteur repart à zéro chaque jour.</p>
+</div>
+
+<h2>😴 FATIGUE AU VOLANT</h2>
+<div class="card">
+  <h3>Les signes qui doivent t'arrêter</h3>
+  <ul>
+    <li>Paupières lourdes, bâillements répétés, yeux qui piquent</li>
+    <li>Tu ne te souviens plus des derniers kilomètres</li>
+    <li>Tu dérives de ta voie ou rates une sortie</li>
+    <li>Raideur dans la nuque, besoin de bouger sans arrêt</li>
+  </ul>
+  <p class="small">Au premier signe : arrête-toi dès que possible dans un endroit sûr. Une sieste de 15 à 20 minutes est plus efficace qu'un café.</p>
+</div>
+
+<div class="card">
+  <h3>🍽️ Manger sur la route</h3>
+  <ul>
+    <li>Repas léger avant de reprendre le volant : un repas lourd favorise la somnolence</li>
+    <li>Garde en cabine des fruits, des oléagineux, de l'eau</li>
+    <li>Limite les boissons très sucrées et énergisantes</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>🪑 Dos et posture</h3>
+  <ul>
+    <li>Règle ton siège : genoux légèrement fléchis, dos bien calé contre le dossier</li>
+    <li>Descends et monte de la cabine face aux marches, trois points d'appui</li>
+    <li>Pour charger : plie les jambes, garde la charge près du corps</li>
+  </ul>
+</div>
+
+<p class="small">Ces conseils sont généraux et ne remplacent pas l'avis d'un médecin. En cas de malaise, appelle le 15 ou le 112.</p>
+
+<script>
+/* ── Minuteur pause active ── */
+const STEPS = [
+  [30,"🚶 Marche autour du camion, bras relâchés"],
+  [30,"🔄 Rotations des épaules, 10 vers l'avant puis 10 vers l'arrière"],
+  [30,"↔️ Tourne doucement la tête à droite puis à gauche"],
+  [30,"🦵 Étire tes mollets contre la roue, 15 secondes par jambe"],
+  [30,"🙆 Mains sur les hanches, cambre légèrement le dos"],
+  [30,"🫁 Respire profondément : 4 s inspire, 6 s expire"],
+];
+const TOTAL = STEPS.reduce((s, x) => s + x[0], 0);
+let left = TOTAL, timer = null;
+const $ = id => document.getElementById(id);
+const fmt = s => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+function stepFor(elapsed){ let acc = 0; for (const [d, t] of STEPS) { acc += d; if (elapsed < acc) return t; } return STEPS[STEPS.length-1][1]; }
+function tick(){
+  left--; const el = TOTAL - left;
+  $('t').textContent = fmt(left); $('bar').style.width = (el / TOTAL * 100) + '%'; $('step').textContent = stepFor(el);
+  if (left <= 0) { clearInterval(timer); timer = null; $('step').textContent = '✅ Bravo, tu peux reprendre la route.'; $('go').textContent = 'RECOMMENCER'; left = TOTAL;
+    try { navigator.vibrate && navigator.vibrate([200,100,200]); } catch {} }
+}
+function toggle(){
+  if (timer) { clearInterval(timer); timer = null; $('go').textContent = 'REPRENDRE'; return; }
+  if (left === TOTAL) { $('bar').style.width = '0'; $('step').textContent = STEPS[0][1]; }
+  $('go').textContent = 'PAUSE'; timer = setInterval(tick, 1000);
+}
+
+/* ── Hydratation ── */
+const KEY = 'routia_water';
+function getW(){ try { const w = JSON.parse(localStorage.getItem(KEY)); if (w && w.d === new Date().toDateString()) return w.n; } catch {} return 0; }
+function setW(n){ try { localStorage.setItem(KEY, JSON.stringify({d:new Date().toDateString(), n})); } catch {} drawW(); }
+function drawW(){
+  const n = getW();
+  $('water').innerHTML = Array.from({length:8}, (_, i) => `<button class="${i < n ? 'on' : ''}" aria-label="Verre ${i+1}">💧</button>`).join('');
+  $('water').querySelectorAll('button').forEach((b, i) => b.onclick = () => setW(i < n ? i : i + 1));
+}
+drawW();
+</script>
+</body>
+</html>
