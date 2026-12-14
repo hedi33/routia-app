@@ -341,13 +341,13 @@ async function accounts(request, env, headers, ip, url) {
     return json({ token: await newSession(env, email), user: pubUser(user), sync: readSync(user) }, 200, { ...headers, 'Cache-Control': 'no-store' });
   }
 
-  /* ── Mot de passe oublié : code à 8 caractères, valable 30 min, 5 essais ── */
+  /* ── Mot de passe oublié : code à 8 caractères (30 min, 5 essais), e-mail via Brevo (BREVO_KEY, MAIL_FROM) ou Resend ── */
   if (path === '/auth/forgot' && request.method === 'POST') {
     if (limited('forgot:' + ip, 10, 3600000)) return bad('Trop de demandes, réessaie plus tard', 429);
     const b = await body(); if (!b) return bad('Requête invalide');
     const email = String(b.email || '').trim().toLowerCase();
     if (!okEmail(email)) return bad('Adresse email invalide');
-    if (!env.RESEND_KEY) return bad('Envoi des e-mails non activé pour le moment. Contacte le support.', 503);
+    if (!env.BREVO_KEY && !env.RESEND_KEY) return bad('Envoi des e-mails non activé pour le moment. Contacte le support.', 503);
     const user = await getUser(env, email);
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM resets WHERE email = ? AND exp > ?').bind(email, Date.now() + 1800000 - 3600000).first();
     if (user && (!recent || recent.n < 3)) {
@@ -355,11 +355,14 @@ async function accounts(request, env, headers, ip, url) {
       const code = [...r].map(x => A[x % A.length]).join('');
       await env.DB.prepare('DELETE FROM resets WHERE exp < ?').bind(Date.now()).run();
       await env.DB.prepare('INSERT INTO resets (th, email, exp, tries) VALUES (?, ?, ?, 0)').bind(await sha256(email + ':' + code), email, Date.now() + 1800000).run();
-      const to = env.MAIL_TO_USERS === '1' ? email : (env.MAIL_TO || 'hedirabhipro@gmail.com');
-      const html = '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Demande de nouveau mot de passe ROUTIA pour <b>' + email.replace(/[<>&]/g, '') + '</b> (' + clean(user.name, 40).replace(/[<>&]/g, '') + ').</p><p>Code : <b style="font-size:22px;letter-spacing:3px">' + code + '</b></p><p>Il est valable 30 minutes. Dans l\'appli : Connexion → « Mot de passe oublié ? » → saisis l\'e-mail, ce code et ton nouveau mot de passe.</p><p style="color:#888">Si tu n\'as rien demandé, ignore ce message : ton mot de passe ne change pas.</p></div>';
+      const to = env.MAIL_TO || email;
+      const html = '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Bonjour ' + clean(user.name, 40).replace(/[<>&]/g, '') + ', tu as demandé un nouveau mot de passe ROUTIA pour le compte <b>' + email.replace(/[<>&]/g, '') + '</b>.</p><p>Code : <b style="font-size:22px;letter-spacing:3px">' + code + '</b></p><p>Il est valable 30 minutes. Dans l\'appli : Connexion → « Mot de passe oublié ? » → saisis l\'e-mail, ce code et ton nouveau mot de passe.</p><p style="color:#888">Si tu n\'as rien demandé, ignore ce message : ton mot de passe ne change pas.</p></div>';
+      const subject = 'ROUTIA — code de réinitialisation du mot de passe', from = env.MAIL_FROM || 'hedirabhipro@gmail.com';
       try {
-        await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: env.MAIL_FROM || 'ROUTIA <onboarding@resend.dev>', to: [to], subject: 'ROUTIA — code de réinitialisation du mot de passe', html }) });
+        if (env.BREVO_KEY) await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': env.BREVO_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ sender: { name: 'ROUTIA', email: from }, to: [{ email: to }], subject, htmlContent: html }) });
+        else await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: 'ROUTIA <' + from + '>', to: [to], subject, html }) });
       } catch {}
     }
     return json({ ok: true }, 200, headers);
