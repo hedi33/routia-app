@@ -362,7 +362,7 @@ async function accounts(request, env, headers, ip, url) {
         if (env.BREVO_KEY) await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': env.BREVO_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
           body: JSON.stringify({ sender: { name: 'ROUTIA', email: from }, to: [{ email: to }], subject, htmlContent: html }) });
         else await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: 'ROUTIA <' + from + '>', to: [to], subject, html }) });
+          body: JSON.stringify({ from: env.RESEND_FROM || 'ROUTIA <onboarding@resend.dev>', to: [to], subject, html }) });
       } catch {}
     }
     return json({ ok: true }, 200, headers);
