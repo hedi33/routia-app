@@ -11,7 +11,7 @@ Publiée sur Netlify (`routia-app.netlify.app`) et sur le Play Store (package `c
 - `_headers` : en-têtes Netlify.
 
 ## Déployer
-Envoyer le contenu du dépôt sur Netlify (glisser-déposer ou lien GitHub), après avoir remis la clé TomTom.
+Envoyer le contenu du dépôt sur Netlify (glisser-déposer ou lien GitHub).
 
 ## Côté serveur
 Le proxy IA est un Worker Cloudflare (`routia-ia`, URL `routia-ia.rabhihedi3.workers.dev`) : code dans `worker/worker.js`, identique à la version en ligne au 14 déc. 2026.
