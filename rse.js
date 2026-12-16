@@ -409,6 +409,68 @@ window.RSE = (() => {
         weekDays: week_days, todayIdx: dow,
       };
     },
+    /* v10.4 : activités lues sur la carte conducteur. La carte fait foi sur les jours qu'elle couvre.
+       list = [{ mode:'drive'|'work'|'dispo'|'rest', start, end }] (ms). Renvoie le nombre de jours mis à jour. */
+    importCard(list) {
+      const s = load(), t0 = midnight(), now = Date.now();
+      const clean = list.filter(x => MODES[x.mode] && x.end > x.start && x.start < now)
+        .map(x => ({ mode: x.mode === 'rest' && x.end - x.start < 3 * 3600000 ? 'pause' : x.mode, start: x.start, end: Math.min(x.end, now) }))
+        .sort((a, b) => a.start - b.start);
+      if (!clean.length) return 0;
+      const from = clean[0].start, to = clean[clean.length - 1].end;
+      const midnightOf = t => { const d = new Date(t); d.setHours(0,0,0,0); return d; };
+      s.mon = s.mon || {}; s.svc = s.svc || {}; s.days = s.days || {};
+      const limit = dayKey(new Date(now - 21 * 86400000));
+      let n = 0;
+      for (const d = midnightOf(from); d.getTime() < t0; d.setDate(d.getDate() + 1)) {
+        const a = d.getTime(), nx = new Date(d); nx.setDate(nx.getDate() + 1);
+        const b = nx.getTime(), r = { d:0, w:0, a:0 }, K = { drive:'d', work:'w', dispo:'a' };
+        let known = 0;
+        clean.forEach(x => { const o = Math.min(x.end, b) - Math.max(x.start, a); if (o <= 0) return; known += o; if (K[x.mode]) r[K[x.mode]] += o / 1000; });
+        if (!known) continue;
+        const k = dayKey(d), sv = Math.round(r.d + r.w + r.a);
+        /* journée incomplète sur la carte (carte retirée, début ou fin d'historique) : on ne réduit pas ce qui est déjà noté */
+        const old = s.mon[k], oldT = old ? old.d + old.w + old.a + (old.x || 0) : 0;
+        if (known < b - a - 60000 && oldT > sv) continue;
+        s.mon[k] = { d: Math.round(r.d), w: Math.round(r.w), a: Math.round(r.a) };
+        if (k >= limit) { s.days[k] = s.mon[k].d; s.svc[k] = sv; }
+        n++;
+      }
+      /* Périodes récentes : la carte remplace ce qui est noté aux mêmes heures ; les trous de la carte ne touchent à rien */
+      const cut = (arr) => clean.reduce((list, c) => {
+        const out = [];
+        list.forEach(x => {
+          if (x.end <= c.start || x.start >= c.end) { out.push(x); return; }
+          if (x.start < c.start) out.push(Object.assign({}, x, { id: newId(), end: c.start }));
+          if (x.end > c.end) out.push(Object.assign({}, x, { id: newId(), start: c.end }));
+        });
+        return out;
+      }, arr);
+      const h48 = now - 48 * 3600000;
+      s.hist = cut(s.hist || []).concat(clean.filter(x => x.start < t0 && x.end > h48).map(x => ({ mode: x.mode, start: x.start, end: Math.min(x.end, t0) })))
+        .filter(x => x.end > h48 && x.end > x.start).sort((a, b) => a.start - b.start);
+      s.sessions = cut(s.sessions).map(norm);
+      clean.filter(x => x.end > t0).forEach(x => pushSession(s, x.mode, Math.max(x.start, t0), x.end, { src:'carte' }));
+      if (s.running && s.startedAt && liveStart(s) < to) { s.startedAt = Math.min(to, now); s.accum = 0; }
+      /* Conduite continue héritée d'avant minuit */
+      if (from < t0) {
+        let cont = 0, split = false, prev = from;
+        clean.filter(x => x.start < t0).forEach(x => {
+          const d = (Math.min(x.end, t0) - x.start) / 1000;
+          if (x.start - prev >= 45 * 60000) { cont = 0; split = false; }
+          prev = Math.min(x.end, t0);
+          if (x.mode === 'drive') cont += d;
+          else if (x.mode === 'rest' || x.mode === 'pause') {
+            if (x.mode === 'rest' || d >= 45*60 || (split && d >= 30*60)) { cont = 0; split = false; }
+            else if (d >= 15*60) split = true;
+          }
+        });
+        s.base = { day: today(), cont: Math.round(cont), split };
+      }
+      if (to > t0) n++;
+      sortSessions(s); rebuild(s); save(s);
+      return n;
+    },
     init,
   };
   return api;

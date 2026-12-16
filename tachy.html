@@ -280,6 +280,22 @@
     </div>
   </section>
 
+  <!-- Carte conducteur -->
+  <section class="card" id="vCard">
+    <div class="label">Mes jours passés (carte conducteur)</div>
+    <p class="muted">Ta carte garde tes activités, même les jours sans ROUTIA. Récupère-les dans ton chrono.</p>
+    <button class="btn" id="btnCardBle" hidden>Lire ma carte par Bluetooth (bêta)</button>
+    <p class="warn" id="cardBleHint">Connecte ton tachygraphe pour lire la carte par Bluetooth. Ou importe un fichier de carte (.ddd), quel que soit ton tachygraphe.</p>
+    <button class="btn sec" id="btnCardFile">Importer un fichier .ddd</button>
+    <input type="file" id="cardFile" accept=".ddd,.DDD,.c1b,.C1B,.esm,application/octet-stream" hidden>
+    <div class="status" id="cardState" style="margin-top:12px" hidden></div>
+    <div id="cardPreview" hidden>
+      <div id="cardSummary" style="margin-top:12px"></div>
+      <button class="btn" id="btnCardImport">Ajouter à mon chrono</button>
+      <button class="link" id="btnCardSave">Garder le fichier .ddd</button>
+    </div>
+  </section>
+
   <!-- Explications -->
   <div class="label" style="margin:22px 4px 10px">Bon à savoir</div>
   <details>
@@ -290,6 +306,7 @@
         <li>Ton téléphone se connecte au tachygraphe en Bluetooth.</li>
         <li>La première fois, tu appaires le téléphone avec un <strong>code à 6 chiffres</strong> affiché sur les deux écrans. Ensuite, il est reconnu tout seul.</li>
         <li>ROUTIA lit tes temps et les affiche ici. Le tachygraphe reste maître : ROUTIA ne peut rien modifier.</li>
+        <li>La carte conducteur peut aussi être lue (bêta) ou importée en fichier .ddd pour récupérer les jours passés.</li>
       </ol>
     </div>
   </details>
@@ -304,7 +321,7 @@
   <details>
     <summary>Et mes données ?</summary>
     <div class="d-body">
-      <p>Tes temps restent <strong>sur ton téléphone</strong>. ROUTIA ne les envoie à personne, ni à ton employeur, ni à nos serveurs.</p>
+      <p>Ta carte et tes fichiers .ddd sont lus <strong>sur ton téléphone</strong> et ne sont pas envoyés. ROUTIA ne transmet rien à ton employeur. Si tu as un compte ROUTIA, seul le total des heures par jour du chrono est sauvegardé en ligne.</p>
       <p>C'est toi qui décides : sans ton accord sur le tachygraphe, il n'envoie aucune donnée personnelle. Tu peux retirer ton accord à tout moment depuis son menu.</p>
     </div>
   </details>
@@ -345,6 +362,7 @@
 </div>
 
 <script src="rse.js"></script>
+<script src="card.js"></script>
 <script>
 /* =====================================================================
    ROUTIA — connexion au tachygraphe (interface ITS)
@@ -1074,6 +1092,64 @@ $('btnProbe').onclick = async () => {
 $('btnCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('log').innerText); log('in', 'Journal copié'); }catch{ log('er', 'Copie impossible'); } };
 $('btnClear').onclick = () => { $('log').textContent = ''; };
 if (new URLSearchParams(location.search).has('demo')) connect(true);
+/* ---------- Carte conducteur ---------- */
+let cardData = null;
+const cardState = (t, err) => { const e = $('cardState'); e.hidden = !t; e.textContent = t; e.style.color = err ? 'var(--red)' : ''; };
+function cardButtons(){
+  const on = !!(S.ble && S.paired && S.transport?.gatt);
+  $('btnCardBle').hidden = !on;
+  $('cardBleHint').hidden = on;
+}
+setInterval(cardButtons, 1000);
+function cardShow(bytes, until){
+  const r = CARD.parse(bytes, { until });
+  cardData = { bytes, periods: r.periods };
+  const day = t => new Date(t).toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' });
+  const per = {};
+  r.periods.forEach(p => { const k = new Date(p.start).toDateString(); const d = per[k] ||= { t:p.start, drive:0, work:0, dispo:0, rest:0 }; d[p.mode] += (p.end - p.start) / 60000; });
+  const all = Object.values(per).filter(d => d.drive + d.work + d.dispo > 0).sort((a, b) => b.t - a.t);
+  $('cardSummary').innerHTML = `<p class="muted" style="margin-bottom:6px">Du ${day(r.from)} au ${day(r.to)} · ${all.length} jours d'activité. Vérifie les derniers :</p>` +
+    all.slice(0, 7).map(d => `<div class="kv"><span>${day(d.t)}</span><b>🚛 ${fmt(d.drive)} · ⚒️ ${fmt(d.work)} · ⏳ ${fmt(d.dispo)}</b></div>`).join('');
+  $('cardPreview').hidden = false; $('btnCardImport').disabled = false; $('btnCardImport').textContent = 'Ajouter à mon chrono';
+  cardState('');
+}
+$('btnCardFile').onclick = () => $('cardFile').click();
+$('cardFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('cardPreview').hidden = true;
+  try{ cardShow(new Uint8Array(await f.arrayBuffer())); }catch(err){ cardState(err.message, true); }
+};
+$('btnCardBle').onclick = async () => {
+  const t = S.transport; if (!t?.gatt) return;
+  const b = $('btnCardBle'); b.disabled = true; $('cardPreview').hidden = true;
+  setAuto(false);
+  cardState('Ouverture du téléchargement… ne retire pas ta carte.');
+  try{
+    while (S.polling) await sleep(300);
+    S.polling = true;
+    const bytes = await CARD.download(t.gatt, { kwp: t.kwp, log, progress: n => cardState('Lecture de la carte : ' + Math.round(n / 1024) + ' ko…') });
+    log('in', 'Carte reçue : ' + bytes.length + ' octets');
+    cardData = { bytes };
+    cardShow(bytes, Date.now());
+  }catch(err){
+    log('er', 'Carte : ' + err.message);
+    cardState(err.message + ' Copie le diagnostic en bas de page et envoie-le.', true);
+    if (cardData?.bytes) $('cardPreview').hidden = false;
+  }finally{ S.polling = false; b.disabled = false; setAuto($('swAuto').classList.contains('on')); }
+};
+$('btnCardImport').onclick = () => {
+  if (!cardData?.periods) return;
+  const n = RSE.importCard(cardData.periods);
+  $('btnCardImport').disabled = true; $('btnCardImport').textContent = '✅ Ajouté';
+  cardState(n + ' jours mis à jour dans ton chrono.');
+};
+$('btnCardSave').onclick = () => {
+  if (!cardData?.bytes) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([cardData.bytes], { type:'application/octet-stream' }));
+  a.download = 'carte-' + new Date().toISOString().slice(0, 10) + '.ddd';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
 window.ROUTIA_TACHY = { Proto, DemoTransport, S, Its, ITS, DID };   // pour les tests
 </script>
 </body>
