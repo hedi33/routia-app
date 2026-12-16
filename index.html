@@ -135,6 +135,7 @@
   .nt-live .dot{width:9px;height:9px;border-radius:50%;background:#00E87A;flex-shrink:0;animation:ntp 2s infinite}
   @keyframes ntp{50%{opacity:.35}}
   .nt-foot{font-size:10.5px;color:var(--dim);margin-top:10px;line-height:1.4}
+.nt-live[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -265,6 +266,10 @@
         <button class="nt-demo" onclick="openTachy('?demo')">Voir la démo</button>
       </div>
       <button class="nt-live" id="ntLive" hidden onclick="openTachy('')"><span class="dot"></span><span id="ntLiveText"></span></button>
+      <div style="position:relative;z-index:1;margin-top:12px;padding:11px 12px;border-radius:12px;border:1px solid #FFAA0055;background:#FFAA0010">
+        <div style="font-size:13.5px;font-weight:800;color:#FFAA00">💳 Nouveau : lis ta carte conducteur</div>
+        <div style="font-size:12px;color:var(--textD);line-height:1.45;margin-top:3px">Récupère tes jours passés dans le chrono. Connecte ton tachy puis touche « Lire ma carte ». Bêta : à faire à l'arrêt.</div>
+      </div>
       <div class="nt-foot">Il faut un tachygraphe intelligent récent (VDO DTCO 4.1, Stoneridge SE5000 Smart 2) et un téléphone Android. Ton avis compte : dis-nous si ça marche dans ton camion !</div>
     </div>
 
