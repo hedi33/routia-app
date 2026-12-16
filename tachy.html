@@ -285,7 +285,7 @@
     <div class="label">Mes jours passés (carte conducteur)</div>
     <p class="muted">Ta carte garde tes activités, même les jours sans ROUTIA. Récupère-les dans ton chrono.</p>
     <button class="btn" id="btnCardBle" hidden>Lire ma carte par Bluetooth (bêta)</button>
-    <p class="warn" id="cardBleHint">Connecte ton tachygraphe pour lire la carte par Bluetooth. Ou importe un fichier de carte (.ddd), quel que soit ton tachygraphe.</p>
+    <p class="warn" id="cardBleHint">Importe un fichier de carte (.ddd), quel que soit ton tachygraphe.</p>
     <button class="btn sec" id="btnCardFile">Importer un fichier .ddd</button>
     <input type="file" id="cardFile" accept=".ddd,.DDD,.c1b,.C1B,.esm,application/octet-stream" hidden>
     <div class="status" id="cardState" style="margin-top:12px" hidden></div>
@@ -306,7 +306,7 @@
         <li>Ton téléphone se connecte au tachygraphe en Bluetooth.</li>
         <li>La première fois, tu appaires le téléphone avec un <strong>code à 6 chiffres</strong> affiché sur les deux écrans. Ensuite, il est reconnu tout seul.</li>
         <li>ROUTIA lit tes temps et les affiche ici. Le tachygraphe reste maître : ROUTIA ne peut rien modifier.</li>
-        <li>La carte conducteur peut aussi être lue (bêta) ou importée en fichier .ddd pour récupérer les jours passés.</li>
+        <li>Un fichier de carte conducteur (.ddd) peut aussi être importé pour récupérer les jours passés.</li>
       </ol>
     </div>
   </details>
@@ -1095,10 +1095,14 @@ if (new URLSearchParams(location.search).has('demo')) connect(true);
 /* ---------- Carte conducteur ---------- */
 let cardData = null;
 const cardState = (t, err) => { const e = $('cardState'); e.hidden = !t; e.textContent = t; e.style.color = err ? 'var(--red)' : ''; };
+/* Lecture Bluetooth de la carte : réservée au lien de test (tachy.html?carte=1) tant qu'elle n'est pas validée sur un vrai tachy. */
+const CARD_TEST = (() => { try{ const q = new URLSearchParams(location.search).get('carte');
+  if (q === '1') localStorage.setItem('routia_carte_test', '1'); if (q === '0') localStorage.removeItem('routia_carte_test');
+  return localStorage.getItem('routia_carte_test') === '1'; }catch{ return false; } })();
 function cardButtons(){
   const on = !!(S.ble && S.paired && S.transport?.gatt);
-  $('btnCardBle').hidden = !on;
-  $('cardBleHint').hidden = on;
+  $('btnCardBle').hidden = !(CARD_TEST && on);
+  $('cardBleHint').hidden = CARD_TEST && on;
 }
 setInterval(cardButtons, 1000);
 function cardShow(bytes, until){
