@@ -89,9 +89,10 @@ function dist(a1,o1,a2,o2){
 function getGPS(){
   return new Promise((res, rej) => {
     if (!navigator.geolocation) return rej({code:'none'});
-    navigator.geolocation.getCurrentPosition(
-      p => res({lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy}),
-      e => rej(e),
+    const ok = p => res({lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy});
+    navigator.geolocation.getCurrentPosition(ok,
+      // v10.4 : GPS lent ou indisponible : on réessaie avec la position wifi / antennes
+      e => e && e.code === 1 ? rej(e) : navigator.geolocation.getCurrentPosition(ok, rej, {timeout:15000, maximumAge:600000, enableHighAccuracy:false}),
       {timeout:12000, maximumAge:60000, enableHighAccuracy:true});
   });
 }

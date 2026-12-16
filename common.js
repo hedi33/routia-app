@@ -14,13 +14,33 @@ window.R = (() => {
         const c = store.get('routia_city');
         res(c ? { lat:c.lat, lng:c.lng, src:'city', name:c.name } : null);
       };
-      if (!navigator.geolocation) return fallback();
-      navigator.geolocation.getCurrentPosition(p => {
+      // v10.4 : on garde la raison de l'échec (refusé, GPS lent, éteint) pour afficher le bon conseil
+      const fail = e => { store.set('routia_geo_err', { code: e && e.code != null ? e.code : 2, t: Date.now() }); fallback(); };
+      const ok = p => {
         const pos = { lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy, src:'gps' };
         store.set('routia_lastpos', { lat:pos.lat, lng:pos.lng, t:Date.now() });
+        store.set('routia_geo_err', null);
         res(pos);
-      }, fallback, { timeout, maximumAge:60000, enableHighAccuracy:true });
+      };
+      if (!navigator.geolocation) return fail({ code:'none' });
+      navigator.geolocation.getCurrentPosition(ok, e => {
+        if (e && e.code === 1) return fail(e);   // refusé : inutile de réessayer
+        // v10.4 : GPS lent (bâtiment, cabine) ou indisponible : on réessaie avec la position wifi / antennes
+        navigator.geolocation.getCurrentPosition(ok, fail, { timeout:15000, maximumAge:10 * 60000, enableHighAccuracy:false });
+      }, { timeout, maximumAge:60000, enableHighAccuracy:true });
     });
+  }
+
+  /* v10.4 : message clair quand la position manque, avec la marche à suivre et un bouton Réessayer */
+  function geoText(){
+    const e = store.get('routia_geo_err') || {};
+    if (e.code === 1) return "📍 La localisation est bloquée pour ROUTIA. Sur ton téléphone : Paramètres › Applications › ROUTIA › Autorisations › Position › Autoriser, puis la même chose pour l'appli Chrome (ROUTIA passe par Chrome). Coche aussi « Position exacte ». Ensuite, ferme complètement ROUTIA et rouvre-la.";
+    if (e.code === 'none') return '📍 Ce téléphone ne donne pas sa position à ROUTIA.';
+    return '📍 Position introuvable : vérifie que la localisation du téléphone est bien activée (menu rapide en haut de l\'écran). Dans un bâtiment, le GPS peut mettre un peu de temps.';
+  }
+  function geoMsg(what){
+    return '<div class="msg">' + esc(geoText()) + (what ? '<br><br>' + esc(what) : '') +
+      '<br><button onclick="location.reload()" style="margin-top:10px;background:#FFAA00;color:#000;border:none;border-radius:10px;padding:8px 14px;font-weight:800;font-family:inherit">🔄 Réessayer</button></div>';
   }
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -37,5 +57,5 @@ window.R = (() => {
     location.href = (window.ROUTIA_CONFIG?.PAGES?.[page]) || page + '.html';
   }
 
-  return { store, position, esc, navUrl, wazeUrl, tel, hhmm, NO_KEY_MSG, openInApp };
+  return { store, position, geoMsg, geoText, esc, navUrl, wazeUrl, tel, hhmm, NO_KEY_MSG, openInApp };
 })();

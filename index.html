@@ -608,5 +608,41 @@ if ('serviceWorker' in navigator) {
 <script src="auto.js"></script>
 <!-- Alertes du chrono sur l'écran du téléphone -->
 <script src="notif.js"></script>
+<!-- v10.5 : ROUTIA ouverte ailleurs que dans Chrome (Samsung Internet, fenêtre simplifiée) : position et tachy impossibles -->
+<script>
+(function(){
+  const ua = navigator.userAgent || '', android = /Android/i.test(ua);
+  const samsung = /SamsungBrowser/i.test(ua), webview = /; wv\)/.test(ua), firefox = /Firefox/i.test(ua);
+  const noBt = !navigator.bluetooth;
+  const force = /[?&]diag\b/.test(location.search);
+  let skip = 0; try { skip = +localStorage.getItem('routia_engine_skip') || 0; } catch (e) {}
+  const bad = android && (samsung || webview || firefox || noBt);
+  if (!force && (!bad || Date.now() < skip)) return;
+  const where = samsung ? 'Samsung Internet' : webview ? 'une fenêtre simplifiée (WebView)' : firefox ? 'Firefox' : 'un navigateur sans Bluetooth';
+  async function report(){
+    let geo = '?'; try { geo = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) {}
+    let v = '?'; try { v = (await caches.keys()).filter(k => /^routia-v/.test(k)).join(','); } catch (e) {}
+    return 'Diagnostic ROUTIA\nVersion : ' + v + '\nOuvert dans : ' + where + (bad ? '' : ' (OK)') +
+      '\nBluetooth navigateur : ' + (noBt ? 'NON' : 'oui') + '\nAutorisation position : ' + geo +
+      '\nMode appli : ' + (matchMedia('(display-mode: standalone)').matches ? 'oui' : 'non') + '\n' + ua;
+  }
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:10px;right:10px;bottom:84px;z-index:9999;background:#1E1606;border:1px solid #4A3510;border-radius:14px;padding:12px;color:#FFD27A;font:12.5px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 8px 30px #000a';
+  box.innerHTML = bad
+    ? '<b>⚠️ ROUTIA s\'ouvre dans ' + where + ' au lieu de Chrome.</b> La position et la connexion au tachy ne peuvent pas marcher comme ça.<br>' +
+      '<b>Solution :</b> Paramètres du téléphone › Applications › Choisir les applis par défaut › Appli de navigation › <b>Chrome</b>. Vérifie aussi que Chrome est à jour sur le Play Store. Puis désinstalle ROUTIA et réinstalle-la depuis le Play Store.'
+    : '<b>Diagnostic ROUTIA</b> : ROUTIA tourne bien dans Chrome.';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px';
+  const b1 = document.createElement('button'), b2 = document.createElement('button');
+  b1.textContent = '📋 Copier le diagnostic'; b2.textContent = 'Plus tard';
+  [b1, b2].forEach(b => b.style.cssText = 'flex:1;border-radius:10px;padding:8px;font:700 12px inherit;font-family:inherit;border:1px solid #4A3510;background:transparent;color:#FFD27A');
+  b1.style.background = '#FFAA00'; b1.style.color = '#000'; b1.style.border = 'none';
+  b1.onclick = async () => { const t = await report(); try { await navigator.clipboard.writeText(t); b1.textContent = '✅ Copié, envoie-le à ROUTIA'; } catch (e) { prompt('Copie ce texte :', t); } };
+  b2.onclick = () => { try { localStorage.setItem('routia_engine_skip', String(Date.now() + 3 * 86400000)); } catch (e) {} box.remove(); };
+  row.append(b1, b2); box.append(row);
+  const put = () => document.body.appendChild(box);
+  document.body ? put() : addEventListener('DOMContentLoaded', put);
+})();
+</script>
 </body>
 </html>

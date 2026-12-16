@@ -115,7 +115,7 @@ function fit(){ /* la hauteur du bloc s'ajuste automatiquement dans l'accueil */
 async function load(force){
   $('restr').innerHTML = restriction();
   if (!pos || force) pos = await R.position();
-  if (!pos) { $('where').textContent = 'GPS désactivé'; $('list').innerHTML = '<div class="msg">📍 Active la localisation pour voir les alertes autour de toi.</div>'; return; }
+  if (!pos) { $('where').textContent = 'GPS désactivé'; $('list').innerHTML = R.geoMsg('Les alertes autour de toi apparaîtront dès que ta position sera trouvée.'); return; }
   $('where').textContent = (pos.src === 'gps' ? '📍 Ta position' : pos.src === 'city' ? '📍 ' + pos.name : '📍 Dernière position') + ' · ' + R.hhmm(Date.now());
   meteo(pos);
   if (!RoutiaTT.hasKey()) { $('list').innerHTML = `<div class="msg">${R.NO_KEY_MSG}<br>En attendant : Radio VINCI 107.7 et Bison Futé ci-dessous.</div>`; return; }
