@@ -131,6 +131,16 @@ window.RSE = (() => {
     });
     s.continuous = cont;
     s.split15 = split;
+    /* journées venues du compte (faites sur un autre appareil ou l'appli web) : le plus rempli gagne */
+    const sum = v => (v.d || 0) + (v.w || 0) + (v.a || 0) + (v.x || 0);
+    const lim = dayKey(new Date(Date.now() - 21 * 86400000));
+    Object.keys(s.acc || {}).forEach(k => {
+      const v = s.acc[k];
+      if (k < lim) return delete s.acc[k];
+      if (!s.mon[k] || sum(v) > sum(s.mon[k])) s.mon[k] = v;
+      s.days[k] = Math.max(s.days[k] || 0, v.d || 0);
+      s.svc[k] = Math.max(s.svc[k] || 0, sum(v));
+    });
   }
 
   /* Nouvelle session (app rouverte) : le segment en cours est remis à zéro.
@@ -187,6 +197,7 @@ window.RSE = (() => {
         const tt = v => (v.d || 0) + (v.w || 0) + (v.a || 0) + (v.x || 0);
         s.mon = s.mon || {};
         Object.keys(ib).forEach(k => { if (k >= monLimit && (!s.mon[k] || tt(ib[k]) > tt(s.mon[k]))) s.mon[k] = ib[k]; });
+        s.acc = Object.assign(s.acc || {}, ib);
         localStorage.removeItem('routia_mon_inbox');
       }
     } catch {}
