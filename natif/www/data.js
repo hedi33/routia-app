@@ -2,7 +2,7 @@
    Chargé par index.html après auth.js. Même fichier pour l'appli web et l'appli native. */
 (() => {
   const KEYS = ['routia_rse_v1', 'routia_histo', 'routia_infractions', 'routia_paie', 'routia_paie_bulletins', 'routia_km', 'routia_mission',
-    'routia_itin', 'routia_fuel', 'routia_city', 'routia_map_layers', 'routia_notif', 'routia_auto', 'routia_svc_cat'];
+    'routia_itin', 'routia_fuel', 'routia_city', 'routia_map_layers', 'routia_notif', 'routia_auto', 'routia_svc_cat', 'routia_bilans'];
   const synced = k => KEYS.includes(k) || k.startsWith('routia_chat_');
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };

@@ -80,6 +80,93 @@
       + '<div style="font-size:12px;color:#8A9BBE;margin-top:8px;font-size:10.5px">Indicatif, sans les dérogations. Importe ta carte (.ddd) dans Tachygraphe pour les jours sans connexion. La carte conducteur et le tachygraphe font foi.</div>');
   }
 
+  /* ── Fin de journée : récap dans une fenêtre, puis rangé en bas de l'écran ── */
+  if (!mini) {
+    const H = 3600000, W = ['drive', 'work', 'dispo'];
+    const get = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+    const hm = t => t ? new Date(t).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) : '—';
+    const long = t => new Date(t).toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
+    const css = document.createElement('style');
+    css.textContent = `#finBtn{width:100%;border:none;border-radius:12px;background:#00E87A;color:#000;font-weight:800;padding:13px;font-size:14px;margin:4px 0 10px}
+      #finFond{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px}
+      #finBox{width:100%;max-width:420px;max-height:85vh;overflow:auto;background:#0E1424;border:1px solid var(--border);border-radius:18px;padding:18px}
+      #finBox .ok,#finBox .non{width:100%;border:none;border-radius:12px;padding:12px;font-weight:800;font-size:14px;margin-top:10px}
+      #finBox .ok{background:#00E87A;color:#000} #finBox .non{background:none;color:#8A9BBE}
+      .neuf{animation:neuf 1.2s ease 2}@keyframes neuf{50%{box-shadow:0 0 0 3px #00E87A}}`;
+    document.head.appendChild(css);
+    const btn = document.createElement('button');
+    btn.id = 'finBtn'; btn.textContent = '🏁 C\'est ma fin de journée';
+    box.before(btn);
+    const archive = document.createElement('div');
+    archive.id = 'finArchive';
+    document.getElementById('autoCard').parentNode.appendChild(archive);
+
+    /* La journée en cours : les périodes travaillées depuis le dernier repos d'au moins 9h, pas encore validées */
+    function journee() {
+      const s = RSE.state(), now = Date.now(), done = Math.max(0, ...get('routia_bilans').map(b => b.valide));
+      const L = get('routia_histo').concat(s.hist || [], s.sessions || []).map(x => ({ mode: x.mode, start: x.start, end: x.end }));
+      if (s.running && s.startedAt) L.push({ mode: s.mode, start: RSE.liveStart(s), end: now });
+      const w = L.filter(x => W.includes(x.mode) && x.end > x.start && x.end > done).map(x => Object.assign(x, { start: Math.max(x.start, done) }))
+        .sort((a, b) => a.start - b.start);
+      let day = [], end = 0;
+      w.forEach(x => { if (end && x.start - end >= 9 * H) day = []; day.push(x); end = Math.max(end, x.end); });
+      if (day.length && now - end > 15 * H) day = [];
+      const r = { drive: 0, work: 0, dispo: 0, start: null, end: null, pause: null };
+      let upTo = 0;
+      day.forEach(x => { const d = x.end - Math.max(x.start, upTo); if (d > 0) { r[x.mode] += d / 60000; upTo = x.end; } });
+      if (day.length) { r.start = day[0].start; r.end = upTo; r.pause = Math.max(0, (r.end - r.start) / 60000 - r.drive - r.work - r.dispo); }
+      /* compteur du tachy et totaux du compte : on garde le plus rempli */
+      const d0 = new Date(), today = d0.getFullYear() + '-' + RSE.pad(d0.getMonth() + 1) + '-' + RSE.pad(d0.getDate());
+      if (!done || new Date(done).toDateString() !== d0.toDateString()) {
+        const m = (s.mon || {})[today];
+        if (m) ['drive', 'work', 'dispo'].forEach((k, i) => { r[k] = Math.max(r[k], m[['d', 'w', 'a'][i]] / 60); });
+        r.drive = Math.max(r.drive, RSE.totals(s).daily / 60);
+      }
+      r.service = r.drive + r.work + r.dispo;
+      return r;
+    }
+    const lignes = b => row('Début', hm(b.start)) + row('Fin', hm(b.end)) + row('🚛 Conduite', f(b.drive)) + row('⚒ Travail', f(b.work))
+      + row('▨ Disponibilité', f(b.dispo)) + row('⏸ Pauses', b.pause == null ? '—' : f(b.pause)) + row('Service total', f(b.service))
+      + row('Amplitude', b.start ? f((b.end - b.start) / 60000) : '—');
+    const fautes = b => b.fautes.length
+      ? b.fautes.map(x => TYPES[x.type] ? `<div style="font-size:12px;color:#FF5566;padding-top:6px">🚨 ${TYPES[x.type][0]} : ${TYPES[x.type][1](x.value)}</div>` : '').join('')
+      : '<div style="font-size:12px;color:#00E87A;padding-top:8px">✅ Aucune infraction repérée</div>';
+    function ranger(neuf) {
+      const L = get('routia_bilans').sort((a, b) => b.valide - a.valide).slice(0, 14);
+      archive.innerHTML = L.length ? card('🗂 Mes journées terminées', L.map((b, i) =>
+        `<details ${neuf && !i ? 'open class="neuf"' : ''} style="border-radius:10px;margin-top:8px"><summary style="font-size:13px;padding:6px 0">${long(b.start || b.valide)} · ${f(b.service)} de service</summary>${lignes(b)}${fautes(b)}</details>`).join('')) : '';
+    }
+    btn.onclick = () => {
+      const b = journee(), from = new Date(b.start || Date.now()).setHours(0, 0, 0, 0);
+      b.fautes = get('routia_infractions').filter(x => x.at >= (b.start ? from : new Date().setHours(0, 0, 0, 0)));
+      const fond = document.createElement('div');
+      fond.id = 'finFond';
+      fond.innerHTML = `<div id="finBox"><b>🏁 Récap de ta journée</b><div style="font-size:12px;color:#8A9BBE;margin-bottom:8px">${long(b.start || Date.now())}</div>${lignes(b)}${fautes(b)}
+        <button class="ok">✅ Valider ma fin de journée</button><button class="non">Annuler</button></div>`;
+      document.body.appendChild(fond);
+      fond.querySelector('.non').onclick = () => fond.remove();
+      fond.querySelector('.ok').onclick = async () => {
+        RSE.stop();
+        const valide = Date.now(), L = get('routia_bilans');
+        L.push(Object.assign({ id: valide, valide }, b));
+        localStorage.setItem('routia_bilans', JSON.stringify(L.slice(-60)));
+        const pop = fond.querySelector('#finBox');
+        fond.style.pointerEvents = 'none';
+        try {
+          fond.animate([{ background: 'rgba(0,0,0,.75)' }, { background: 'rgba(0,0,0,0)' }], { duration: 700, fill: 'forwards' });
+          await pop.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${window.innerHeight * .55}px) scale(.15)`, opacity: .2 }],
+            { duration: 700, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).finished;
+        } catch {}
+        fond.remove();
+        ranger(true); update(); btn.hidden = true;
+        archive.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      };
+    };
+    ranger(false);
+    const voir = () => { btn.hidden = journee().service < 1; };
+    voir(); setInterval(voir, 5000);
+  }
+
   update();
   setInterval(update, 1000);
   window.addEventListener('storage', update);
