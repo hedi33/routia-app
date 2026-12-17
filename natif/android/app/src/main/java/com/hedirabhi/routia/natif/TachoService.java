@@ -273,7 +273,18 @@ public class TachoService extends Service {
             byte[] v = did(0xF190);
             if (v != null) vin = new String(v).replaceAll("[^A-Z0-9]", "");
         }
+        Integer breaks = minutes(0xF925), weeklyRest = minutes(0xF9A1), weekLeft = minutes(0xF9B1);
         if (act == null && cont == null) return;
+        try {
+            infraction("cont", cont, 270);
+            infraction("day", day, 600);
+            infraction("week", week, 3360);
+            infraction("fortnight", fortnight, 5400);
+        } catch (JSONException e) { log("Infractions : " + e.getMessage()); }
+        TachoService.prefs(this).edit().putString("extra", new JSONObject(java.util.Map.of(
+                "breaks", breaks == null ? JSONObject.NULL : breaks,
+                "untilWeeklyRest", weeklyRest == null ? JSONObject.NULL : weeklyRest,
+                "weekLeft", weekLeft == null ? JSONObject.NULL : weekLeft)).toString()).apply();
         long now = System.currentTimeMillis();
         if (lastOk > 0) maxGap = Math.max(maxGap, now - lastOk);
         lastOk = now;
@@ -283,6 +294,27 @@ public class TachoService extends Service {
         show(text);
         try { save(now, act, since, cont, day, week, fortnight, shiftLeft, rest, card2); } catch (JSONException e) { log("Sauvegarde : " + e.getMessage()); }
         Alerts.update(this);
+    }
+
+    /** Note les dépassements lus sur le tachygraphe, même appli fermée : une ligne par type et par jour (la pire valeur). */
+    private void infraction(String type, Integer value, int limit) throws JSONException {
+        if (value == null || value <= limit) return;
+        SharedPreferences p = prefs(this);
+        JSONArray list = new JSONArray(p.getString("infractions", "[]"));
+        String day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(new Date());
+        // semaine et quinzaine : un seul relevé par semaine
+        String key = type.equals("week") || type.equals("fortnight")
+                ? type + new SimpleDateFormat("YYYY-ww", Locale.FRANCE).format(new Date()) : type + day;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.getJSONObject(i);
+            if (o.getString("key").equals(key)) {
+                if (value > o.getInt("value")) { o.put("value", value); p.edit().putString("infractions", list.toString()).apply(); }
+                return;
+            }
+        }
+        list.put(new JSONObject().put("key", key).put("type", type).put("at", System.currentTimeMillis()).put("value", value));
+        while (list.length() > 100) list.remove(0);
+        p.edit().putString("infractions", list.toString()).apply();
     }
 
     /** Dernière lecture + changements d'activité, rejoués par l'appli au réveil. */

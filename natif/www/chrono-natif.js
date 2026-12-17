@@ -28,10 +28,53 @@
     let v = null; try { v = JSON.parse(localStorage.getItem('routia_tachy_view')); } catch {}
     const live = !!(v && v.d && Date.now() - v.at < 120000);
     document.body.classList.toggle('sans-manuel', live || !manual());
+    details(live, v);
     box.hidden = live;
     go.hidden = manual();
     link.textContent = manual() ? 'Masquer le chrono manuel' : 'Pas de Bluetooth ? Ouvrir le chrono manuel';
   }
+  /* ── Plus de données et infractions (onglet Chrono seulement) ── */
+  const more = document.createElement('div'), faults = document.createElement('div');
+  if (!mini) { const view = document.getElementById('tachyView'); view.after(more, faults); }
+  const f = m => { m = Math.max(0, Math.round(m)); return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0'); };
+  const when = t => new Date(t).toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' });
+  const row = (a, b) => `<div class="tv-row" style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="tv-sub">${a}</span><b>${b}</b></div>`;
+  const card = (title, body) => `<div class="tv" style="background:var(--s1);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px"><b>${title}</b>${body}</div>`;
+  const TYPES = {
+    cont: ['Conduite continue dépassée', v => f(v) + ' au lieu de 4h30'], day: ['Conduite du jour dépassée', v => f(v) + ' au lieu de 10h'],
+    ext: ['3e journée de plus de 9h', v => f(v) + ' de conduite (2 extensions max)'], week: ['Conduite de la semaine dépassée', v => f(v) + ' au lieu de 56h'],
+    fortnight: ['Conduite sur 2 semaines dépassée', v => f(v) + ' au lieu de 90h'], run: ['Plus de 6h de service sans pause', v => f(v) + ' d\'affilée'],
+    svc: ['Service du jour dépassé', v => f(v) + ' de service'], pause: ['Pause insuffisante après 9h', v => f(v) + ' au lieu de 45 min'],
+    amp: ['Amplitude de plus de 15h', v => f(v) + ' d\'amplitude']
+  };
+  function details(live, v) {
+    if (mini) return;
+    let h = '';
+    if (live) {
+      const d = v.d, s = RSE.state(), W = RSE.shift(s), T = RSE.totals(s);
+      let r = '';
+      if (W) r += row('Début de journée', new Date(W.start).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })) + row('Amplitude', f((Date.now() - W.start) / 60000))
+        + row('Pauses de la journée', f(W.pauseTot / 60)) + row('Service sans pause', f(W.run / 60));
+      r += row('Service de la semaine', f(RSE.weekService(s) / 60) + ' / ' + RSE.svcMax() / 3600 + 'h');
+      if (d.breaks != null) r += row('Pause cumulée (tachy)', f(d.breaks));
+      if (d.shiftLeft != null) r += row('Conduite restante sur la journée', f(d.shiftLeft));
+      if (d.weekLeft != null) r += row('Conduite restante cette semaine', f(d.weekLeft));
+      if (d.untilDailyRest != null) r += row('Avant le repos journalier', f(d.untilDailyRest));
+      if (d.untilWeeklyRest != null) r += row('Avant le repos hebdo', f(d.untilWeeklyRest));
+      r += row('Extensions à 10h restantes', T.extLeft + ' sur 2');
+      if (d.card2 != null) r += row('2e conducteur', d.card2 ? 'Oui' : 'Non');
+      if (d.vin) r += row('Véhicule (VIN)', d.vin);
+      h = card('📋 Détails', r);
+    }
+    more.innerHTML = h;
+    let list = []; try { list = JSON.parse(localStorage.getItem('routia_infractions')) || []; } catch {}
+    list.sort((a, b) => b.at - a.at);
+    faults.innerHTML = card('🚨 Infractions repérées', (list.length
+      ? list.slice(0, 20).map(x => { const t = TYPES[x.type]; return t ? `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="color:#FF5566;font-weight:700;font-size:13px">${t[0]}</div><div class="tv-sub">${when(x.at)} · ${t[1](x.value)}</div></div>` : ''; }).join('')
+      : '<div class="tv-sub" style="margin-top:8px;color:#00E87A">✅ Aucune repérée</div>')
+      + '<div class="tv-sub" style="margin-top:8px;font-size:10.5px">Indicatif : seulement ce que ROUTIA a lu depuis la connexion. La carte conducteur et le tachygraphe font foi.</div>');
+  }
+
   update();
   setInterval(update, 1000);
   window.addEventListener('storage', update);

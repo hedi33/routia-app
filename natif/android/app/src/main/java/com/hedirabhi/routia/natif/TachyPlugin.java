@@ -119,6 +119,8 @@ public class TachyPlugin extends Plugin {
             o.put("name", p.getString("name", null));
             o.put("reading", new JSONObject(p.getString("reading", "{}")));
             o.put("changes", new JSONArray(p.getString("changes", "[]")));
+            o.put("extra", new JSONObject(p.getString("extra", "{}")));
+            o.put("infractions", new JSONArray(p.getString("infractions", "[]")));
             call.resolve(o);
         } catch (JSONException e) {
             call.reject(e.getMessage());
