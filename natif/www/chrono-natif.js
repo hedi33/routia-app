@@ -35,10 +35,10 @@
   }
   /* ── Plus de données et infractions (onglet Chrono seulement) ── */
   const more = document.createElement('div'), faults = document.createElement('div');
-  if (!mini) { const view = document.getElementById('tachyView'); view.after(more, faults); }
+  if (!mini) { const view = document.getElementById('tachyView'); view.after(more); document.getElementById('autoCard').after(faults); }
   const f = m => { m = Math.max(0, Math.round(m)); return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0'); };
   const when = t => new Date(t).toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' });
-  const row = (a, b) => `<div class="tv-row" style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="tv-sub">${a}</span><b>${b}</b></div>`;
+  const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)"><span style="font-size:12px;color:#8A9BBE">${a}</span><b>${b}</b></div>`;
   const card = (title, body) => `<div class="tv" style="background:var(--s1);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:10px"><b>${title}</b>${body}</div>`;
   const TYPES = {
     cont: ['Conduite continue dépassée', v => f(v) + ' au lieu de 4h30'], day: ['Conduite du jour dépassée', v => f(v) + ' au lieu de 10h'],
@@ -70,9 +70,9 @@
     let list = []; try { list = JSON.parse(localStorage.getItem('routia_infractions')) || []; } catch {}
     list.sort((a, b) => b.at - a.at);
     faults.innerHTML = card('🚨 Infractions repérées', (list.length
-      ? list.slice(0, 20).map(x => { const t = TYPES[x.type]; return t ? `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="color:#FF5566;font-weight:700;font-size:13px">${t[0]}</div><div class="tv-sub">${when(x.at)} · ${t[1](x.value)}</div></div>` : ''; }).join('')
-      : '<div class="tv-sub" style="margin-top:8px;color:#00E87A">✅ Aucune repérée</div>')
-      + '<div class="tv-sub" style="margin-top:8px;font-size:10.5px">Indicatif : seulement ce que ROUTIA a lu depuis la connexion. La carte conducteur et le tachygraphe font foi.</div>');
+      ? list.slice(0, 20).map(x => { const t = TYPES[x.type]; return t ? `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="color:#FF5566;font-weight:700;font-size:13px">${t[0]}</div><div style="font-size:12px;color:#8A9BBE">${when(x.at)} · ${t[1](x.value)}</div></div>` : ''; }).join('')
+      : '<div style="font-size:12px;color:#8A9BBE;margin-top:8px;color:#00E87A">✅ Aucune repérée</div>')
+      + '<div style="font-size:12px;color:#8A9BBE;margin-top:8px;font-size:10.5px">Indicatif : seulement ce que ROUTIA a lu depuis la connexion. La carte conducteur et le tachygraphe font foi.</div>');
   }
 
   update();
