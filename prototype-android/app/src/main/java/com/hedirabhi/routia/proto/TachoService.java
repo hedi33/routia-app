@@ -32,6 +32,7 @@ public class TachoService extends Service {
     private final Proto.Assembler assembler = new Proto.Assembler();
     private volatile boolean connected, stepOk;
     private boolean kwp;
+    private int silent; // demandes sans réponse d'affilée
     private long lastOk, lastExchange, maxGap;
     private int reads, drops;
 
@@ -80,10 +81,10 @@ public class TachoService extends Service {
         while (running) {
             try {
                 open(dev);
-                while (running && connected) {
+                while (running && connected && silent < 2) {
                     poll();
                     long next = System.currentTimeMillis() + PERIOD;
-                    while (running && connected && System.currentTimeMillis() < next) {
+                    while (running && connected && silent < 2 && System.currentTimeMillis() < next) {
                         Thread.sleep(500);
                         // Stoneridge ferme la session après 5 s sans échange
                         if (kwp && System.currentTimeMillis() - lastExchange > 2500) {
@@ -96,11 +97,12 @@ public class TachoService extends Service {
             } catch (Exception e) {
                 log("Erreur : " + e.getMessage());
             }
+            if (running && silent >= 2) log("Tachygraphe muet : reconnexion immédiate");
             close();
             if (!running) break;
             drops++;
-            show("Connexion perdue, nouvel essai dans 10 s");
-            try { Thread.sleep(10000); } catch (InterruptedException e) { break; }
+            show("Connexion perdue, nouvel essai dans 3 s");
+            try { Thread.sleep(3000); } catch (InterruptedException e) { break; }
         }
         close();
     }
@@ -168,6 +170,7 @@ public class TachoService extends Service {
 
     private void open(BluetoothDevice dev) throws Exception {
         step.drainPermits(); credits.drainPermits(); answers.clear();
+        silent = 0;
         gatt = dev.connectGatt(this, false, callback, BluetoothDevice.TRANSPORT_LE);
         await("Connexion", 30);
         step.drainPermits();
@@ -204,9 +207,10 @@ public class TachoService extends Service {
         long end = System.currentTimeMillis() + timeout;
         while (true) {
             byte[] r = answers.poll(Math.max(1, end - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
-            if (r == null) { write(cred, Proto.bytes(1)); throw new IOException("pas de réponse"); }
+            if (r == null) { silent++; write(cred, Proto.bytes(1)); throw new IOException("pas de réponse"); }
             if (r.length >= 3 && (r[0] & 0xFF) == 0x7F && r[2] == 0x78) continue; // « patiente »
             lastExchange = System.currentTimeMillis();
+            silent = 0;
             return r;
         }
     }
@@ -235,7 +239,10 @@ public class TachoService extends Service {
 
     private void poll() throws InterruptedException {
         String act = Proto.activity(did(0xF903));
-        Integer cont = Proto.minutes(did(0xF923)), day = Proto.minutes(did(0xF99A));
+        if (silent >= 2 || !connected) return;
+        Integer cont = Proto.minutes(did(0xF923));
+        if (silent >= 2 || !connected) return;
+        Integer day = Proto.minutes(did(0xF99A));
         long now = System.currentTimeMillis();
         if (act == null && cont == null) return;
         if (lastOk > 0) maxGap = Math.max(maxGap, now - lastOk);
