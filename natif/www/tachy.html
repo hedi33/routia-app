@@ -1228,6 +1228,7 @@ $('btnCardBle').onclick = async () => {
 $('btnCardImport').onclick = () => {
   if (!cardData?.periods) return;
   const n = RSE.importCard(cardData.periods);
+  if (window.ROUTIA_ANALYSE) ROUTIA_ANALYSE.periods(cardData.periods, Math.max(...cardData.periods.map(p => p.end)));
   $('btnCardImport').disabled = true; $('btnCardImport').textContent = '✅ Ajouté';
   cardState(n + ' jours mis à jour dans ton chrono.');
 };
@@ -1240,6 +1241,7 @@ $('btnCardSave').onclick = () => {
 };
 window.ROUTIA_TACHY = { Proto, DemoTransport, S, Its, ITS, DID };   // pour les tests
 </script>
+<script src="analyse.js"></script>
 <script src="tachy-natif.js"></script>
 </body>
 </html>

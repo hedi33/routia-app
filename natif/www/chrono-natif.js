@@ -45,7 +45,12 @@
     ext: ['3e journée de plus de 9h', v => f(v) + ' de conduite (2 extensions max)'], week: ['Conduite de la semaine dépassée', v => f(v) + ' au lieu de 56h'],
     fortnight: ['Conduite sur 2 semaines dépassée', v => f(v) + ' au lieu de 90h'], run: ['Plus de 6h de service sans pause', v => f(v) + ' d\'affilée'],
     svc: ['Service du jour dépassé', v => f(v) + ' de service'], pause: ['Pause insuffisante après 9h', v => f(v) + ' au lieu de 45 min'],
-    amp: ['Amplitude de plus de 15h', v => f(v) + ' d\'amplitude']
+    amp: ['Amplitude de plus de 15h', v => f(v) + ' d\'amplitude'],
+    rest: ['Repos journalier trop court', v => f(v) + ' au lieu de 9h minimum dans les 24h'],
+    reduced: ['Plus de 3 repos réduits', v => v + 'e repos réduit depuis le dernier repos hebdo'],
+    late: ['Repos hebdomadaire en retard', v => f(v) + ' depuis le précédent (144h max)'],
+    twice: ['Deux repos hebdo réduits d\'affilée', v => 'le second dure ' + f(v) + ' (45h attendues)'],
+    comp: ['Compensation de repos non prise', v => f(v) + ' à rattraper']
   };
   function details(live, v) {
     if (mini) return;
@@ -72,7 +77,7 @@
     faults.innerHTML = card('🚨 Infractions repérées', (list.length
       ? list.slice(0, 20).map(x => { const t = TYPES[x.type]; return t ? `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="color:#FF5566;font-weight:700;font-size:13px">${t[0]}</div><div style="font-size:12px;color:#8A9BBE">${when(x.at)} · ${t[1](x.value)}</div></div>` : ''; }).join('')
       : '<div style="font-size:12px;color:#8A9BBE;margin-top:8px;color:#00E87A">✅ Aucune repérée</div>')
-      + '<div style="font-size:12px;color:#8A9BBE;margin-top:8px;font-size:10.5px">Indicatif : seulement ce que ROUTIA a lu depuis la connexion. La carte conducteur et le tachygraphe font foi.</div>');
+      + '<div style="font-size:12px;color:#8A9BBE;margin-top:8px;font-size:10.5px">Indicatif, sans les dérogations. Importe ta carte (.ddd) dans Tachygraphe pour les jours sans connexion. La carte conducteur et le tachygraphe font foi.</div>');
   }
 
   update();

@@ -15,26 +15,12 @@
     if (!(s.running && s.mode === mode)) RSE.switchAt(mode, at, 'tachy');
   };
 
-  /* Journal des infractions repérées : celles du tachy (compteurs) + celles calculées sur les activités */
+  /* Infractions : compteurs lus par le tachy (service natif) + analyse de l'historique des activités */
   function journal(fromTacho) {
-    const list = get('routia_infractions') || [];
-    const add = (key, type, at, value) => {
-      const old = list.find(x => x.key === key);
-      if (old) old.value = Math.max(old.value, value); else list.push({ key, type, at, value });
-    };
-    fromTacho.forEach(x => add(x.key, x.type, x.at, x.value));
-    const s = RSE.state(), W = RSE.shift(s), T = RSE.totals(s), now = Date.now();
-    const day = new Date().toLocaleDateString('fr-CA');
-    if (W) {
-      const k = Math.round(W.start / 600000), max = W.night ? 600 : 720;
-      if (W.run > 6 * 3600) add('run' + k, 'run', now, Math.round(W.run / 60));
-      if (W.work > max * 60) add('svc' + k, 'svc', now, Math.round(W.work / 60));
-      if (W.work > 9 * 3600 && W.pauseTot < 45 * 60) add('pause' + k, 'pause', now, Math.round(W.pauseTot / 60));
-      if (s.running && s.mode !== 'rest' && s.mode !== 'pause' && now - W.start > 15 * 3600000) add('amp' + k, 'amp', now, Math.round((now - W.start) / 60000));
-    }
-    if (T.extLeft === 0 && T.daily > 9 * 3600) add('ext' + day, 'ext', now, Math.round(T.daily / 60));
-    const limit = now - 56 * 86400000;
-    put('routia_infractions', list.filter(x => x.at > limit));
+    ROUTIA_ANALYSE.record(fromTacho);
+    const s = RSE.state(), L = (s.hist || []).concat(s.sessions || []).map(x => ({ mode: x.mode, start: x.start, end: x.end }));
+    if (s.running && s.startedAt) L.push({ mode: s.mode, start: RSE.liveStart(s), end: Date.now() });
+    ROUTIA_ANALYSE.periods(L, Date.now());
   }
 
   async function tick() {
