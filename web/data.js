@@ -84,7 +84,14 @@
       if (!email || !get('routia_token') || !navigator.onLine) return false;
       /* Autre compte sur ce téléphone : ses données ne passent pas sur celui-ci */
       const owner = get('routia_data_owner');
-      if (owner && owner !== email) { mine().forEach(del); del('routia_data_rev'); del('routia_data_sent'); }
+      if (owner && owner !== email) {
+        /* mises de côté sur ce téléphone (rien n'est perdu), puis reprise de celles du compte qui revient */
+        const keep = {}; mine().forEach(k => { keep[k] = localStorage.getItem(k); });
+        put('routia_stash_' + owner, keep); mine().forEach(del); del('routia_data_rev'); del('routia_data_sent');
+        const back = get('routia_stash_' + email) || {};
+        Object.keys(back).forEach(k => { try { localStorage.setItem(k, back[k]); } catch {} });
+        del('routia_stash_' + email);
+      }
       put('routia_data_owner', email);
       const srv = await call('GET');
       if (srv.status !== 200) return false;
