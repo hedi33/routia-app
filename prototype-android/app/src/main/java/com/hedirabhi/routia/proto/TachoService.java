@@ -137,7 +137,7 @@ public class TachoService extends Service {
     }
 
     @SuppressWarnings("deprecation")
-    private synchronized void write(BluetoothGattCharacteristic c, byte[] value) {
+    private void write(BluetoothGattCharacteristic c, byte[] value) { synchronized (written) {
         BluetoothGatt g = gatt;
         if (g == null || c == null) return;
         c.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
@@ -151,7 +151,7 @@ public class TachoService extends Service {
             SystemClock.sleep(50);
         }
         log("Écriture refusée");
-    }
+    } }
 
     @SuppressWarnings("deprecation")
     private void subscribe(BluetoothGattCharacteristic c) throws Exception {
