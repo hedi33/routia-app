@@ -98,6 +98,15 @@ public class TachyPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Service des jours précédents de la semaine et limite choisie, connus seulement du chrono. */
+    @PluginMethod
+    public void context(PluginCall call) {
+        TachoService.prefs(getContext()).edit()
+                .putLong("svcBefore", (long) (call.getDouble("svcBefore", 0d) * 1000))
+                .putLong("svcMax", (long) (call.getDouble("svcMax", 52d * 3600) * 1000)).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void state(PluginCall call) {
         SharedPreferences p = TachoService.prefs(getContext());

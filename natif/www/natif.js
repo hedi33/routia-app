@@ -28,6 +28,11 @@
       });
       put('routia_natif_done', done);
       put('routia_natif_etat', { running: st.running, linked: st.linked, name: st.name, status: st.status });
+      const s0 = RSE.state(), svc = s0.svc || {}, mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+      let before = 0;
+      const t0 = new Date().setHours(0, 0, 0, 0);
+      for (const d = new Date(mon); d.getTime() < t0; d.setDate(d.getDate() + 1)) before += svc[d.getFullYear() + '-' + RSE.pad(d.getMonth() + 1) + '-' + RSE.pad(d.getDate())] || 0;
+      await Tachy.context({ svcBefore: before, svcMax: RSE.svcMax() });
       const fresh = r.at && Date.now() - r.at < 120000;
       if (fresh) {
         const sec = v => v == null ? null : v * 60;

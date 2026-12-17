@@ -35,6 +35,7 @@
         </provider>
 
         <service android:name=".TachoService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+    <receiver android:name=".Alerts" android:exported="false" />
     </application>
 
     <!-- Permissions -->

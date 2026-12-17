@@ -40,7 +40,7 @@ public class TachoService extends Service {
     private int silent; // demandes sans réponse d'affilée
     private long lastOk, lastExchange, maxGap;
     private int reads, drops, failures;
-    private final Set<String> alerted = new HashSet<>();
+    private String vin;
 
     static File journal(Context c) { return new File(c.getExternalFilesDir(null), "journal.txt"); }
 
@@ -54,9 +54,7 @@ public class TachoService extends Service {
         nm.createNotificationChannel(new NotificationChannel("tacho", "Tachygraphe", NotificationManager.IMPORTANCE_LOW));
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, note("Connexion…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         else startForeground(1, note("Connexion…"));
-        NotificationChannel alerts = new NotificationChannel("alerte", "Alertes de conduite", NotificationManager.IMPORTANCE_HIGH);
-        alerts.enableVibration(true);
-        nm.createNotificationChannel(alerts);
+        Alerts.channel(this);
         lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "routia:tacho");
         lock.setReferenceCounted(false);
         lock.acquire(60_000L);
@@ -269,6 +267,12 @@ public class TachoService extends Service {
         if (moving != null && moving.length > 0 && (moving[moving.length - 1] & 3) == 1) act = "Conduite";
         Integer since = minutes(0xF927), cont = minutes(0xF923), day = minutes(0xF99A), week = minutes(0xF99B),
                 fortnight = minutes(0xF938), shiftLeft = minutes(0xF9AF), rest = minutes(0xF99C);
+        byte[] second = silent >= 2 || !connected ? null : did(0xF90A);
+        Boolean card2 = second == null || second.length == 0 ? null : (second[second.length - 1] & 3) == 1;
+        if (vin == null && silent < 2 && connected) {
+            byte[] v = did(0xF190);
+            if (v != null) vin = new String(v).replaceAll("[^A-Z0-9]", "");
+        }
         if (act == null && cont == null) return;
         long now = System.currentTimeMillis();
         if (lastOk > 0) maxGap = Math.max(maxGap, now - lastOk);
@@ -277,30 +281,13 @@ public class TachoService extends Service {
         String text = (act == null ? "?" : act) + " · continue " + hm(cont) + " · jour " + hm(day);
         log(text + " · lecture n°" + reads + " · coupures " + drops + " · plus long trou " + maxGap / 1000 + " s");
         show(text);
-        try { save(now, act, since, cont, day, week, fortnight, shiftLeft, rest); } catch (JSONException e) { log("Sauvegarde : " + e.getMessage()); }
-        alert("c240", cont, 240, "Pause dans 30 min", "4h00 de conduite continue sur 4h30.");
-        alert("c255", cont, 255, "Pause dans 15 min", "Trouve où t'arrêter.");
-        alert("c270", cont, 270, "4h30 de conduite atteintes", "Pause obligatoire : 45 min (ou 15 + 30 min).");
-        alert("d525", day, 525, "Conduite du jour : 8h45", "Bientôt 9h.");
-        alert("d540", day, 540, "9h de conduite aujourd'hui", "Au-delà, c'est une extension à 10h.");
-        alert("d585", day, 585, "Conduite du jour : 9h45", "Plus que 15 min avant 10h.");
-        alert("d600", day, 600, "10h de conduite atteintes", "Maximum du jour.");
-    }
-
-    /** Une seule alerte par seuil ; elle se réarme quand le compteur redescend. */
-    private void alert(String key, Integer value, int limit, String title, String body) {
-        if (value == null) return;
-        if (value < limit) { alerted.remove(key); return; }
-        if (!alerted.add(key) || value >= limit + 15) return;
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        getSystemService(NotificationManager.class).notify(key.startsWith("c") ? 2 : 3,
-                new Notification.Builder(this, "alerte").setSmallIcon(android.R.drawable.stat_sys_warning)
-                        .setContentTitle(title).setContentText(body).setContentIntent(open).setAutoCancel(true).build());
+        try { save(now, act, since, cont, day, week, fortnight, shiftLeft, rest, card2); } catch (JSONException e) { log("Sauvegarde : " + e.getMessage()); }
+        Alerts.update(this);
     }
 
     /** Dernière lecture + changements d'activité, rejoués par l'appli au réveil. */
     private void save(long now, String act, Integer since, Integer cont, Integer day, Integer week,
-                      Integer fortnight, Integer shiftLeft, Integer rest) throws JSONException {
+                      Integer fortnight, Integer shiftLeft, Integer rest, Boolean card2) throws JSONException {
         SharedPreferences p = prefs(this);
         JSONObject old = new JSONObject(p.getString("reading", "{}"));
         JSONArray changes = new JSONArray(p.getString("changes", "[]"));
@@ -318,7 +305,7 @@ public class TachoService extends Service {
         while (changes.length() > 200) changes.remove(0);
         JSONObject r = new JSONObject().put("at", now).put("activity", mode == null ? old.optString("activity") : mode)
                 .put("since", since).put("continuous", cont).put("day", day).put("week", week).put("fortnight", fortnight)
-                .put("shiftLeft", shiftLeft).put("untilDailyRest", rest);
+                .put("shiftLeft", shiftLeft).put("untilDailyRest", rest).put("vin", vin).put("card2", card2);
         p.edit().putString("reading", r.toString()).putString("changes", changes.toString()).apply();
     }
 
