@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Carte PL ROUTIA</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s1:#0A0F18;--s2:#0C1220;--border:#1A2840;--amber:#FFAA00;--green:#00E87A;--text:#E4EBF8;--textD:#8A9BBE}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden}
+  #map{position:absolute;inset:0;background:#0b0f16}
+  .leaflet-tile-pane{filter:brightness(.72) contrast(1.1) saturate(.75)}
+  .bar{position:absolute;top:10px;left:10px;right:10px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+  .bar button{white-space:nowrap;background:#0A0F18E8;border:1px solid var(--border);color:var(--textD);border-radius:20px;padding:7px 11px;font-size:11.5px;font-weight:700;font-family:inherit;backdrop-filter:blur(6px)}
+  .bar button.on{border-color:var(--amber);color:var(--amber)}
+  .pin{width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px #0008}
+  .pin span{transform:rotate(45deg);font-size:15px;line-height:1}
+  .me{width:18px;height:18px;border-radius:50%;background:#00DFFF;border:3px solid #fff;box-shadow:0 0 0 6px #00DFFF40}
+  .fab{position:absolute;right:12px;z-index:500;width:46px;height:46px;border-radius:50%;background:var(--s1);border:1px solid var(--border);color:var(--text);font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px #0008;cursor:pointer}
+  #locate{bottom:22px} #refresh{bottom:76px}
+  .zone{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:500;background:var(--amber);color:#040608;border:none;border-radius:20px;padding:8px 14px;font-weight:800;font-size:12px;box-shadow:0 4px 14px #0008;display:none;font-family:inherit}
+  .status{position:absolute;bottom:22px;left:12px;z-index:500;background:#0A0F18E8;border:1px solid var(--border);border-radius:12px;padding:7px 10px;font-size:11px;color:var(--textD);max-width:62%}
+  .leaflet-popup-content-wrapper{background:var(--s1);color:var(--text);border:1px solid var(--border);border-radius:14px}
+  .leaflet-popup-tip{background:var(--s1)}
+  .leaflet-popup-content{margin:12px 14px;font-size:12px;line-height:1.45;min-width:180px}
+  .pp-k{font-size:9px;font-weight:800;letter-spacing:1px}
+  .pp-n{font-size:14px;font-weight:800;margin:2px 0}
+  .pp-a{color:var(--textD);font-size:11px}
+  .pp-p{font-family:'Courier New',monospace;font-weight:700;color:var(--green);margin-top:4px}
+  .pp-b{display:flex;gap:6px;margin-top:8px}
+  .pp-b a{flex:1;text-align:center;text-decoration:none;background:var(--amber);color:#040608!important;border-radius:9px;padding:7px 4px;font-weight:800;font-size:11px}
+  .pp-b a.g{background:#1A2840;color:var(--text)!important}
+  .leaflet-control-attribution{background:#0A0F18CC!important;color:#8A9BBE!important;font-size:9px}
+  .leaflet-control-attribution a{color:#8A9BBE!important}
+  .leaflet-control-zoom{display:none}
+  #add{bottom:130px;background:var(--amber);color:#040608;border:none;font-weight:900;font-size:26px}
+  .cross{position:absolute;left:50%;top:27%;z-index:450;transform:translate(-50%,-100%);font-size:34px;pointer-events:none;display:none;filter:drop-shadow(0 3px 6px #000)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:600;background:var(--s1);border-top:1px solid var(--border);border-radius:18px 18px 0 0;padding:14px 14px 18px;display:none;max-height:62%;overflow-y:auto}
+  .sheet h4{color:var(--amber);font-size:15px;margin-bottom:2px}
+  .sheet p{font-size:11px;color:var(--textD);margin-bottom:10px}
+  .types{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:9px}
+  .types button{background:var(--s2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:8px 6px;font-size:11.5px;font-weight:700;text-align:left;font-family:inherit}
+  .types button.on{border-color:var(--amber);background:#1A1200}
+  .sheet input,.sheet textarea{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:9px 10px;font-size:13px;font-family:inherit;margin-bottom:7px;outline:none}
+  .sheet textarea{height:56px;resize:none}
+  .sheet .row{display:flex;gap:8px}
+  .sheet .row button{flex:1;border:none;border-radius:11px;padding:12px;font-weight:800;font-size:13px;font-family:inherit}
+  .b-ok{background:var(--amber);color:#040608} .b-no{background:var(--s2);color:var(--textD);border:1px solid var(--border)!important}
+  .sheet .err{color:#FF5577;font-size:12px;min-height:16px;margin-bottom:6px}
+  .pp-v{display:flex;gap:6px;margin-top:6px}
+  .pp-v button{flex:1;border:1px solid var(--border);background:#0C1220;color:var(--text);border-radius:9px;padding:6px 4px;font-size:11px;font-weight:700;font-family:inherit}
+  .pp-c{font-size:10px;color:#8A9BBE;margin-top:4px}
+  .route-fab{position:absolute;left:12px;bottom:66px;z-index:500;display:flex;align-items:center;gap:8px;background:var(--amber);color:#040608;text-decoration:none;border-radius:24px;padding:0 16px 0 5px;height:46px;font-weight:900;font-size:12.5px;letter-spacing:.4px;box-shadow:0 4px 14px #0008,0 0 0 3px #040608CC}
+  .route-fab i{width:36px;height:36px;border-radius:50%;background:#040608;display:flex;align-items:center;justify-content:center;font-style:normal}
+  .route-fab:active{transform:scale(.96)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="bar" id="bar"></div>
+<button class="zone" id="zone">🔄 Chercher dans cette zone</button>
+<div class="fab" id="add" title="Signaler un emplacement">＋</div>
+<div class="fab" id="refresh" title="Actualiser">↻</div>
+<div class="cross" id="cross">📍</div>
+<div class="sheet" id="sheet">
+  <h4>Signaler un emplacement</h4>
+  <p>Déplace la carte pour placer le repère 📍 au bon endroit. Ton signalement sera visible par tous les chauffeurs ROUTIA.</p>
+  <div class="types" id="types"></div>
+  <input id="sp-name" maxlength="60" placeholder="Nom ou repère (ex : délaissé D137 après le rond-point)">
+  <input id="sp-places" inputmode="numeric" maxlength="3" placeholder="Nombre de places PL (si tu sais)">
+  <textarea id="sp-note" maxlength="240" placeholder="Infos utiles : calme, éclairé, accès semi, payant…"></textarea>
+  <div class="err" id="sp-err"></div>
+  <div class="row"><button class="b-no" id="sp-cancel">Annuler</button><button class="b-ok" id="sp-ok">Valider ici</button></div>
+</div>
+<div class="fab" id="locate" title="Ma position">◎</div>
+<a aria-label='Calculer un itinéraire poids lourd' class='route-fab' href='/itineraire' id='routeBtn'><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFAA00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/><path d="M18 2.5l3 2.5-3 2.5"/></svg></i>ITINÉRAIRE PL</a>
+<div class="status" id="status">Chargement de la carte…</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="fuel.js"></script>
+<script src="tomtom.js"></script>
+<script src="spots.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const C = RoutiaTT.CAT;
+const plUrl = x => 'itineraire.html?to=' + x.lat + ',' + x.lng + '&nom=' + encodeURIComponent(x.name || x.road || '');
+
+/* Calques de la carte */
+const LAYERS = [
+  { k:'community', label:'👥 Signalés', on:true, community:true, cat:{icon:'👥', label:'Signalé par un chauffeur', color:'#FFAA00'},
+    load: p => RoutiaSpots.near(p.lat, p.lng, 50) },
+  { k:'osm', label:'🛣️ Bords de route', on:true, community:true, cat:{icon:'🛣️', label:'OpenStreetMap', color:'#FFAA00'},
+    load: p => RoutiaSpots.osm(p.lat, p.lng, 25) },
+  { k:'parking', label:'🅿️ Parkings PL', on:true,  cat:C.truckParking, load: p => RoutiaTT.nearby('truckParking', p.lat, p.lng, 40, 50) },
+  { k:'stop',    label:'🚛 Relais',      on:true,  cat:C.truckStop,    load: p => RoutiaTT.nearby('truckStop', p.lat, p.lng, 40, 50) },
+  { k:'rest',    label:'🌳 Aires',       on:true,  cat:C.restArea,     load: p => RoutiaTT.nearby('restArea', p.lat, p.lng, 40, 50) },
+  { k:'fuelpl',  label:'⛽ Stations PL',  on:true,  cat:{icon:'⛽', label:'Station piste PL', color:'#00E87A'}, gov:true,
+    load: async p => (await RoutiaFuel.nearest('gazole', p.lat, p.lng, 40, 60, true)).map(s => ({ ...s, name:`${s.ville}`, address:s.adresse, price:s.prices.gazole })) },
+  { k:'as24',    label:'🟡 AS 24',       on:true,  cat:{icon:'🟡', label:'AS 24', color:'#FFD000'}, load: p => RoutiaTT.as24(p.lat, p.lng, 80) },
+  { k:'garage',  label:'🔧 Garages PL',   on:true,  cat:C.truckRepair,  load: p => RoutiaTT.nearby('truckRepair', p.lat, p.lng, 50, 40) },
+  { k:'tyres',   label:'🛞 Pneus',        on:false, cat:C.tyres,        load: p => RoutiaTT.nearby('tyres', p.lat, p.lng, 40, 40) },
+  { k:'wash',    label:'🧽 Lavage',       on:false, cat:C.truckWash,    load: p => RoutiaTT.nearby('truckWash', p.lat, p.lng, 60, 40) },
+  { k:'weigh',   label:'⚖️ Pesage',       on:false, cat:C.weigh,        load: p => RoutiaTT.nearby('weigh', p.lat, p.lng, 60, 40) },
+  { k:'traffic', label:'🚧 Trafic',       on:true,  cat:{icon:'🚧', label:'Incident', color:'#FF3355'}, traffic:true,
+    load: p => RoutiaTT.incidents(p.lat, p.lng, 40) },
+];
+const saved = R.store.get('routia_map_layers'); if (saved) LAYERS.forEach(l => { if (saved[l.k] != null) l.on = saved[l.k]; });
+
+const map = L.map('map', { zoomControl:false, attributionControl:true }).setView([46.6, 2.4], 6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap · données TomTom, prix-carburants.gouv.fr' }).addTo(map);
+LAYERS.forEach(l => l.group = L.layerGroup().addTo(map));
+let me = null, center = null;
+
+const pin = (icon, color) => L.divIcon({ className:'', html:`<div class="pin" style="background:${color}"><span>${icon}</span></div>`, iconSize:[30,30], iconAnchor:[15,30], popupAnchor:[0,-28] });
+
+function popupSpot(x){
+  const T = x.t || RoutiaSpots.TYPES.parking;
+  return `<div class="pp-k" style="color:${T.color}">${T.icon} ${R.esc(T.label.toUpperCase())}</div>
+    <div class="pp-n">${R.esc(x.name)}</div>
+    ${x.note ? `<div class="pp-a">${R.esc(x.note)}</div>` : ''}
+    ${x.places ? `<div class="pp-p">${x.places} places PL</div>` : ''}
+    <div class="pp-c">${x.src === 'osm' ? 'Source : OpenStreetMap' : `Signalé ${x.by ? 'par ' + R.esc(x.by) + ' ' : ''}${RoutiaSpots.ago(x.at)} · ✓ ${x.up} · ✗ ${x.down}`}</div>
+    ${x.src === 'routia' ? `<div class="pp-v"><button onclick="voteSpot('${x.id}',true)">✓ Toujours là</button><button onclick="voteSpot('${x.id}',false)">✗ N'existe plus</button></div>` : ''}
+    <div class="pp-b"><a href="${R.navUrl(x.lat, x.lng)}" target="_blank" rel="noopener">🧭 Y aller</a><a href="${plUrl(x)}">🚛 Itin. PL</a><a class="g" href="${R.wazeUrl(x.lat, x.lng)}" target="_blank" rel="noopener">Waze</a></div>`;
+}
+const spotIndex = new Map();
+async function voteSpot(id, up){
+  const s = spotIndex.get(id); if (!s) return;
+  try { const n = await RoutiaSpots.vote(s, up); Object.assign(s, n); map.closePopup(); $('status').textContent = up ? '✓ Merci, emplacement confirmé' : '✗ Merci, signalement enregistré'; }
+  catch (e) { $('status').textContent = '⚠️ ' + e.message; }
+}
+
+function popup(x, l){
+  if (l.community) return popupSpot(x);
+  const cat = l.traffic ? { icon:x.icon, label:x.label, color:'#FF3355' } : l.cat;
+  const title = l.traffic ? (x.road || x.label) : x.name;
+  const sub = l.traffic ? [x.desc, x.from && x.to ? `${x.from} → ${x.to}` : x.from].filter(Boolean).join('<br>') : R.esc([x.address, x.city].filter(Boolean).join(', '));
+  return `<div class="pp-k" style="color:${cat.color}">${R.esc(cat.label.toUpperCase())}</div>
+    <div class="pp-n">${R.esc(title)}</div><div class="pp-a">${l.traffic ? R.esc(sub).replace(/&lt;br&gt;/g,'<br>') : sub}</div>
+    ${x.price ? `<div class="pp-p">Gazole ${x.price.toFixed(3)} €/L${x.h24 ? ' · 24/24' : ''}</div>` : ''}
+    ${x.delayMin ? `<div class="pp-p" style="color:#FF5577">Retard +${x.delayMin} min</div>` : ''}
+    <div class="pp-a" style="margin-top:3px">${x.km != null && isFinite(x.km) ? RoutiaTT.fmtKm(x.km) + ' de ta position' : ''}</div>
+    ${!l.traffic ? `<div class="pp-b"><a href="${R.navUrl(x.lat, x.lng)}" target="_blank" rel="noopener">🧭 Y aller</a><a href="${plUrl(x)}">🚛 Itin. PL</a>${x.phone ? `<a class="g" href="${R.tel(x.phone)}">📞 Appeler</a>` : ''}</div>` : ''}`;
+}
+
+function drawBar(){
+  $('bar').innerHTML = LAYERS.map(l => `<button data-k="${l.k}" class="${l.on ? 'on' : ''}">${l.label}</button>`).join('');
+  document.querySelectorAll('#bar button').forEach(b => b.onclick = () => {
+    const l = LAYERS.find(x => x.k === b.dataset.k); l.on = !l.on;
+    R.store.set('routia_map_layers', Object.fromEntries(LAYERS.map(x => [x.k, x.on])));
+    if (l.on) { map.addLayer(l.group); if (!l.loadedFor) loadLayer(l, center); } else map.removeLayer(l.group);
+    drawBar();
+  });
+}
+
+async function loadLayer(l, p){
+  if (!p) return;
+  if (!l.gov && !l.community && !RoutiaTT.hasKey()) return;
+  l.group.clearLayers();
+  try {
+    const items = await l.load(p);
+    items.forEach(x => {
+      if (x.lat == null || x.lng == null) return;
+      if (l.community) spotIndex.set(x.id, x);
+      const icon = l.traffic ? pin(x.icon, x.type === 'danger' ? '#FF3355' : '#FF8800')
+        : l.community ? pin(x.t.icon, x.src === 'osm' ? '#B07800' : x.t.color) : pin(l.cat.icon, l.cat.color);
+      L.marker([x.lat, x.lng], { icon }).bindPopup(() => popup(x, l)).addTo(l.group);
+    });
+    l.loadedFor = p; l.count = items.length;
+  } catch (e) { l.count = 0; l.error = e.message; }
+}
+
+async function loadAll(p){
+  center = p;
+  $('status').textContent = '⏳ Recherche des lieux PL…';
+  const upd = () => {
+    const on = LAYERS.filter(l => l.on), n = on.reduce((a, l) => a + (l.count || 0), 0);
+    const pending = on.filter(l => l.loading).length;
+    $('status').innerHTML = `${pending ? '⏳' : '✅'} ${n} lieux${pending ? ' · chargement…' : ' · mis à jour ' + R.hhmm(Date.now())}`;
+  };
+  await Promise.all(LAYERS.filter(l => l.on).map(l => { l.loading = true; return loadLayer(l, p).finally(() => { l.loading = false; upd(); }); }));
+  upd();
+  $('zone').style.display = 'none';
+}
+
+async function locate(first){
+  const p = await R.position();
+  if (!p) { $('status').textContent = R.geoText() + ' En attendant, déplace la carte puis « Chercher dans cette zone ».'; $('zone').style.display = 'block'; return; }
+  if (me) me.setLatLng([p.lat, p.lng]); else me = L.marker([p.lat, p.lng], { icon:L.divIcon({ className:'', html:'<div class="me"></div>', iconSize:[18,18], iconAnchor:[9,9] }), zIndexOffset:1000 }).addTo(map);
+  map.setView([p.lat, p.lng], 11);
+  if (first || !center || RoutiaTT.dist(center.lat, center.lng, p.lat, p.lng) > 5) loadAll(p);
+}
+
+map.on('moveend', () => {
+  if (!center) return;
+  const c = map.getCenter();
+  $('zone').style.display = RoutiaTT.dist(center.lat, center.lng, c.lat, c.lng) > 15 ? 'block' : 'none';
+});
+$('zone').onclick = () => { const c = map.getCenter(); loadAll({ lat:c.lat, lng:c.lng }); };
+$('locate').onclick = () => locate(false);
+$('refresh').onclick = () => { if (center) { try { Object.keys(sessionStorage).filter(k => k.startsWith('routia_tt_')).forEach(k => sessionStorage.removeItem(k)); } catch {} loadAll(center); } else locate(true); };
+
+/* ── Signaler un emplacement ── */
+let spType = 'bordroute';
+$('types').innerHTML = Object.entries(RoutiaSpots.TYPES).map(([k, t]) => `<button data-t="${k}">${t.icon} ${t.label}</button>`).join('');
+function drawTypes(){ document.querySelectorAll('#types button').forEach(b => b.classList.toggle('on', b.dataset.t === spType)); }
+document.querySelectorAll('#types button').forEach(b => b.onclick = () => { spType = b.dataset.t; drawTypes(); });
+function openReport(){
+  if (!RoutiaSpots.enabled()) { $('status').textContent = '⚠️ Signalements indisponibles pour le moment'; return; }
+  drawTypes(); $('sp-err').textContent = '';
+  $('sheet').style.display = 'block'; $('cross').style.display = 'block';
+  if (me) placeAtCross(me.getLatLng(), Math.max(map.getZoom(), 16));
+}
+/* Le repère 📍 est à 27 % du haut de la carte (au-dessus du panneau) */
+function crossPoint(){ const sz = map.getSize(); return L.point(sz.x / 2, sz.y * 0.27); }
+function crossLatLng(){ return map.containerPointToLatLng(crossPoint()); }
+function placeAtCross(latlng, zoom){
+  map.setView(latlng, zoom, { animate:false });
+  const sz = map.getSize(), off = L.point(0, sz.y / 2 - sz.y * 0.27);
+  map.panBy(off, { animate:false });
+}
+function closeReport(){ $('sheet').style.display = 'none'; $('cross').style.display = 'none'; }
+$('add').onclick = openReport;
+$('sp-cancel').onclick = closeReport;
+$('sp-ok').onclick = async () => {
+  const c = crossLatLng(), u = R.store.get('routia_user') || {};
+  $('sp-ok').disabled = true; $('sp-err').textContent = '';
+  try {
+    await RoutiaSpots.add({ lat:c.lat, lng:c.lng, type:spType, name:$('sp-name').value, note:$('sp-note').value, places:$('sp-places').value, by:u.name || '' });
+    ['sp-name','sp-note','sp-places'].forEach(id => $(id).value = '');
+    closeReport();
+    $('status').textContent = '✅ Merci ! Emplacement partagé avec tous les chauffeurs';
+    const l = LAYERS.find(x => x.k === 'community'); if (!l.on) { l.on = true; map.addLayer(l.group); drawBar(); }
+    loadLayer(l, center || { lat:c.lat, lng:c.lng });
+  } catch (e) { $('sp-err').textContent = e.message; }
+  $('sp-ok').disabled = false;
+};
+
+drawBar();
+locate(true);
+setInterval(() => { const t = LAYERS.find(l => l.k === 'traffic'); if (t.on && center) loadLayer(t, center); }, 120000);
+</script>
+</body>
+</html>

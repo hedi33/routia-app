@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Chrono</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s1:#080C14;--s2:#0C1220;--s3:#111928;--border:#1A2840;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A;--mono:'Courier New',monospace}
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden;touch-action:manipulation}
+  body{padding:10px 12px}
+  button{font-family:inherit;cursor:pointer}
+  .modes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;background:var(--s1);border-radius:12px;padding:4px}
+  .modes button{border:none;background:transparent;border-radius:9px;padding:6px 2px;color:var(--dim);font-size:9px;font-weight:700;letter-spacing:.4px}
+  .modes button span{display:block;font-size:15px;margin-bottom:1px}
+  .modes button.on{color:#000}
+  .main{display:flex;align-items:center;gap:12px;margin-top:10px}
+  .left{flex:1;min-width:0}
+  .lbl{font-size:9px;color:var(--textD);letter-spacing:1.6px}
+  .time{font-family:var(--mono);font-size:34px;font-weight:700;letter-spacing:1px;line-height:1.1}
+  .sub{font-size:10px;color:var(--textD);margin-top:3px}
+  .sub b{font-family:var(--mono)}
+  .ring{position:relative;width:62px;height:62px;flex-shrink:0}
+  .ring svg{transform:rotate(-90deg)}
+  .ring div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:13px}
+  .ctrl{display:flex;flex-direction:column;gap:6px}
+  .ctrl button{width:46px;height:46px;border-radius:50%;border:none;font-size:19px}
+  .ctrl .stop{width:46px;height:30px;border-radius:15px;background:var(--s3);border:1px solid var(--border);color:var(--textD);font-size:13px}
+  .foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid var(--border);font-size:10px;color:var(--dim)}
+  .foot b{font-family:var(--mono);color:var(--textD)}
+</style>
+</head>
+<body>
+<div class="modes" id="modes"></div>
+<div class="main">
+  <div class="left">
+    <div class="lbl" id="lbl">CONDUITE EN COURS</div>
+    <div class="time" id="time">00:00:00</div>
+    <div class="sub" id="sub">Reste avant pause : <b>4:30:00</b></div>
+  </div>
+  <div class="ring">
+    <svg width="62" height="62" viewBox="0 0 62 62"><circle cx="31" cy="31" r="25" fill="none" stroke="#1A2840" stroke-width="6"/>
+      <circle id="arc" cx="31" cy="31" r="25" fill="none" stroke="#FFAA00" stroke-width="6" stroke-linecap="round" stroke-dasharray="157.1" stroke-dashoffset="157.1"/></svg>
+    <div id="pct">0%</div>
+  </div>
+  <div class="ctrl">
+    <button id="play" onclick="RSE.toggle();render()">▶</button>
+    <button class="stop" onclick="RSE.stop();render()" title="Terminer la session">⏹</button>
+  </div>
+</div>
+<div id="svcLive" style="margin-top:8px;padding:7px 10px;background:var(--s1);border:1px solid var(--border);border-radius:10px"></div>
+<div class="foot">
+  <span>Conduite jour <b id="day">0h00</b> / <span id="dmax">9h</span></span>
+  <span>Semaine <b id="week">0h00</b> / 56h</span>
+</div>
+
+<script src="rse.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { MODES, pad } = RSE;
+const fmt = s => Math.floor(s/3600) + ':' + pad(Math.floor(s%3600/60)) + ':' + pad(s%60);
+const tachyLive = () => { try { return Date.now() - JSON.parse(localStorage.getItem('routia_tachy_live') || 0) < 120000; } catch { return false; } };
+const hm = s => Math.floor(s/3600) + 'h' + pad(Math.floor(s%3600/60));
+RSE.init();
+
+/* v8.7 : temps de service en direct (demande d'Adrien) : où j'en suis et combien il me reste avant 12h (10h si travail entre 0h et 5h) */
+function svcLiveHTML(s){
+  const W = RSE.shift ? RSE.shift(s) : null;
+  if (!W) return '';
+  const max = W.night ? 10 * 3600 : 12 * 3600, left = Math.max(0, max - W.work), P = n => String(n).padStart(2, '0');
+  const H = x => Math.floor(x / 3600) + 'h' + P(Math.floor(x % 3600 / 60));
+  const end = new Date(Date.now() + left * 1000), c = left <= 0 ? '#FF3355' : left <= 3600 ? '#FFE000' : '#00DFFF';
+  const fin = left > 0 ? 'fin au plus tard ' + P(end.getHours()) + 'h' + P(end.getMinutes()) : 'limite atteinte : arrête le travail';
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:10px;letter-spacing:1.4px;color:#8A9BBE">🧾 SERVICE</span>'
+    + '<span style="font-family:\'Courier New\',monospace;font-weight:700;font-size:16px;color:' + c + '">' + H(W.work) + '<span style="font-size:11px;color:#8A9BBE"> / ' + H(max) + '</span></span>'
+    + '<span style="font-size:12px;color:' + c + ';font-weight:700">reste ' + H(left) + '</span></div>'
+    + '<div style="font-size:10.5px;color:#8A9BBE;margin-top:3px">Coupures ' + H(W.pauseTot) + ' · ' + fin + (W.night ? ' · nuit (0h-5h)' : '') + '</div>';
+}
+
+$('modes').innerHTML = Object.entries(MODES).map(([k, M]) =>
+  `<button data-m="${k}" onclick="RSE.setMode('${k}');render()"><span>${M.emoji}</span>${M.name.slice(0,8).toUpperCase().replace('DISPONIB','DISPO')}</button>`).join('');
+
+function render(){
+  const s = RSE.state(), M = MODES[s.mode], el = RSE.elapsed(s), T = RSE.totals(s);
+  document.querySelectorAll('#modes button').forEach(b => { const on = b.dataset.m === s.mode; b.classList.toggle('on', on); b.style.background = on ? MODES[b.dataset.m].color : 'transparent'; });
+  const RI = s.mode === 'rest' ? RSE.restInfo(s) : null, maxSec = RI ? RI.hours * 3600 : M.maxSec;
+  const ref = s.mode === 'drive' ? T.continuous : el;
+  const pct = Math.min(Math.round(ref / maxSec * 100), 100);
+  const ac = RI ? M.color : pct >= 100 ? '#FF3355' : pct >= 80 ? '#FFE000' : M.color;
+  $('lbl').textContent = (s.running ? M.label : (el > 0 ? M.name.toUpperCase() + ' — EN PAUSE' : M.name.toUpperCase() + ' — PRÊT'))
+    + (s.running && tachyLive() ? ' · 📡 TACHY' : '');
+  $('time').textContent = fmt(el); $('time').style.color = ac;
+  $('pct').textContent = pct + '%'; $('pct').style.color = ac;
+  $('arc').style.stroke = ac; $('arc').style.strokeDashoffset = String(157.1 * (1 - pct/100));
+  const remain = Math.max(0, maxSec - ref);
+  $('sub').innerHTML = s.mode === 'drive' ? `Reste avant pause : <b style="color:${ac}">${fmt(remain)}</b>`
+    : RI && el > 0 ? (Date.now() >= RI.endAt ? '<b style="color:#00E87A">✅ Repos fait, tu peux repartir</b>'
+      : `Reprise possible à <b>${pad(new Date(RI.endAt).getHours())}h${pad(new Date(RI.endAt).getMinutes())}</b>`)
+    : s.mode === 'pause' ? `Pause conseillée : <b>${fmt(remain)}</b> restantes` : `Limite : ${M.limitLbl.split(':').pop().trim()}`;
+  const p = $('play'); p.textContent = s.running ? '⏸' : '▶'; p.style.background = M.btnBg; p.style.color = M.btnColor; p.style.boxShadow = '0 4px 16px ' + M.btnShadow;
+  $('day').textContent = hm(T.daily); $('week').textContent = hm(T.weekly);
+  $('dmax').textContent = T.extToday ? '10h' : '9h';
+  const sl = svcLiveHTML(s); $('svcLive').innerHTML = sl; $('svcLive').style.display = sl ? '' : 'none';
+}
+render();
+setInterval(render, 1000);
+window.addEventListener('storage', render);
+document.addEventListener('visibilitychange', render);
+</script>
+<script src="chrono-natif.js"></script>
+</body>
+</html>

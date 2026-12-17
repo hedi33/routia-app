@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#040608">
+<meta name="description" content="ROUTIA — l'assistant IA des chauffeurs routiers professionnels">
+<title>ROUTIA</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#040608; --s1:#0A0F18; --s2:#0C1220; --border:#1A2840;
+    --amber:#FFAA00; --amberD:#CC8800; --text:#E4EBF8; --textD:#8A9BBE; --dim:#3A4D6A;
+    --nav:64px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  html,body{height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{overflow:hidden}
+  button{font-family:inherit;cursor:pointer}
+  .hidden{display:none!important}
+
+  /* ── Écrans plein format ── */
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);
+    padding-top:var(--safe-t);animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* ── Logo ── */
+  .logo{font-weight:900;letter-spacing:1px;line-height:1}
+  .logo b{color:#fff}.logo i{color:var(--amber);font-style:normal}
+  .tag{color:var(--textD);font-size:12px;letter-spacing:2.5px;font-weight:600;margin-top:10px}
+
+  /* ── Welcome ── */
+  .welcome{justify-content:center;align-items:center;text-align:center;padding:32px}
+  .welcome .truck{font-size:64px;margin-bottom:18px;filter:drop-shadow(0 6px 22px #FFAA0040)}
+  .welcome .logo{font-size:56px}
+  .welcome .actions{position:absolute;left:24px;right:24px;bottom:calc(36px + var(--safe-b));display:flex;flex-direction:column;gap:14px}
+
+  .btn{border:none;border-radius:14px;padding:16px;font-size:15px;font-weight:800;letter-spacing:1px}
+  .btn-amber{background:var(--amber);color:#040608;box-shadow:0 6px 24px #FFAA0035}
+  .btn-amber:active{background:var(--amberD)}
+  .btn-ghost{background:none;color:var(--textD);font-size:13px;font-weight:700}
+  .btn-ghost span{color:var(--amber)}
+
+  /* ── Formulaires ── */
+  .form{padding:28px 24px;overflow-y:auto;flex:1}
+  .form .logo{font-size:34px;text-align:center;margin-top:20px}
+  .form .tag{text-align:center;font-size:10px}
+  .form h2{font-size:22px;margin:34px 0 20px;color:var(--amber)}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:12px;color:var(--textD);margin-bottom:7px;font-weight:600}
+  .field input,.field select{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:12px;
+    color:var(--text);padding:14px;font-size:15px;outline:none;font-family:inherit}
+  .field input:focus,.field select:focus{border-color:var(--amber)}
+  .form .btn{width:100%;margin-top:10px}
+  .err{color:#FF5566;font-size:13px;min-height:18px;margin-top:4px}
+  .note{color:var(--dim);font-size:11px;line-height:1.5;margin-top:18px;text-align:center}
+  .note a{color:var(--textD)}
+
+  /* ── App principale ── */
+  #app{position:fixed;inset:0;padding-top:var(--safe-t)}
+  .tab{position:absolute;top:var(--safe-t);left:0;right:0;bottom:calc(var(--nav) + var(--safe-b));overflow-y:auto}
+  .tab.full iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+
+  .header{padding:18px 18px 14px;background:linear-gradient(180deg,#0A0F18,#040608)}
+  .header .logo{font-size:22px}
+  .header .row{display:flex;justify-content:space-between;align-items:center}
+  .avatar{width:36px;height:36px;border-radius:50%;background:var(--s2);border:1px solid var(--border);
+    color:var(--amber);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .hello{margin-top:16px;font-size:12px;color:var(--textD);letter-spacing:1.5px;font-weight:700}
+  .hello-name{font-size:24px;font-weight:800;color:var(--amber);margin-top:2px}
+  .spec{display:inline-block;margin-top:8px;font-size:11px;color:var(--textD);background:var(--s2);
+    border:1px solid var(--border);padding:4px 10px;border-radius:20px}
+
+  .block{margin:0 12px 12px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:var(--s1)}
+  .block iframe{width:100%;border:0;display:block;background:var(--bg)}
+  .block-title{font-size:11px;color:var(--textD);letter-spacing:1.5px;font-weight:700;margin:18px 16px 8px}
+
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:4px 12px 4px}
+  .q{background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:12px 4px;text-align:center;color:var(--text)}
+  .q:active{border-color:var(--amber)}
+  .q .e{font-size:22px;display:block}
+  .q .t{font-size:11px;font-weight:700;margin-top:6px;display:block}
+  .q .s{font-size:9px;color:var(--textD);display:block;margin-top:2px}
+
+  /* ── Barre de navigation ── */
+  nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav) + var(--safe-b));padding-bottom:var(--safe-b);
+    background:#060A10;border-top:1px solid var(--border);display:flex;z-index:20}
+  nav button{flex:1;background:none;border:none;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:800;letter-spacing:.8px}
+  nav button .i{font-size:20px;filter:grayscale(1) opacity(.6)}
+  nav button.on{color:var(--amber)}
+  nav button.on .i{filter:none}
+
+  /* ── Pages superposées (Santé, Urgence…) ── */
+  .overlay{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;padding-top:var(--safe-t);animation:fade .2s ease}
+  .ov-bar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)}
+  .ov-bar button{background:var(--s2);border:1px solid var(--border);color:var(--text);border-radius:10px;width:38px;height:38px;font-size:18px}
+  .ov-bar span{font-weight:800;letter-spacing:1px}
+  .overlay iframe{flex:1;width:100%;border:0;background:var(--bg)}
+
+  /* ── Menu profil ── */
+  .sheet{position:fixed;inset:0;z-index:40;background:#000A;display:flex;align-items:flex-end}
+  .sheet .card{width:100%;background:var(--s1);border-top:1px solid var(--border);border-radius:20px 20px 0 0;padding:22px 20px calc(22px + var(--safe-b))}
+  .sheet h3{color:var(--amber);margin-bottom:4px}
+  .sheet p{color:var(--textD);font-size:13px;margin-bottom:16px}
+  .sheet .item{display:block;width:100%;text-align:left;background:var(--s2);border:1px solid var(--border);color:var(--text);
+    border-radius:12px;padding:14px;margin-bottom:9px;font-size:14px;text-decoration:none}
+  .sheet .danger{color:#FF5566}
+
+  .offline{position:fixed;top:calc(var(--safe-t) + 8px);left:50%;transform:translateX(-50%);z-index:50;background:#331100;
+    color:var(--amber);border:1px solid #663300;font-size:12px;padding:6px 14px;border-radius:20px}
+
+  /* ── Nouveauté testeurs : tachygraphe Bluetooth ── */
+  .new-tachy{position:relative;overflow:hidden;margin:4px 12px 14px;border-radius:18px;padding:16px;
+    background:linear-gradient(135deg,#1A1405 0%,#0C1220 60%);border:1.5px solid var(--amber);box-shadow:0 8px 28px #FFAA0022}
+  .new-tachy::after{content:'';position:absolute;top:-60px;right:-60px;width:180px;height:180px;border-radius:50%;
+    background:radial-gradient(circle,#FFAA0030 0%,transparent 70%);pointer-events:none}
+  .nt-badges{display:flex;gap:6px;margin-bottom:10px}
+  .nt-badge{font-size:10px;font-weight:900;letter-spacing:1.2px;padding:3px 9px;border-radius:20px;background:var(--amber);color:#040608}
+  .nt-badge.o{background:none;color:var(--amber);border:1px solid #FFAA0080}
+  .nt-row{display:flex;gap:14px;align-items:center}
+  .nt-ico{font-size:34px;flex-shrink:0;filter:drop-shadow(0 4px 14px #FFAA0050)}
+  .new-tachy h3{font-size:17px;line-height:1.25;color:#fff}
+  .new-tachy p{font-size:12.5px;color:var(--textD);line-height:1.45;margin-top:5px}
+  .nt-list{margin:12px 0 0;padding:0;list-style:none;font-size:12px;color:var(--text);display:grid;gap:6px}
+  .nt-list li::before{content:'✓ ';color:var(--amber);font-weight:900}
+  .nt-btns{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-top:14px}
+  .nt-btns button{border:0;border-radius:12px;padding:13px 8px;font-size:13px;font-weight:800}
+  .nt-go{background:var(--amber);color:#040608;box-shadow:0 6px 20px #FFAA0035}
+  .nt-demo{background:var(--s2);color:var(--text);border:1px solid var(--border)!important}
+  .nt-live{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;background:#00E87A14;border:1px solid #00E87A55;border-radius:12px;padding:11px 12px;color:var(--text);font-size:12.5px;text-align:left}
+  .nt-live b{color:#00E87A}
+  .nt-live .dot{width:9px;height:9px;border-radius:50%;background:#00E87A;flex-shrink:0;animation:ntp 2s infinite}
+  @keyframes ntp{50%{opacity:.35}}
+  .nt-foot{font-size:10.5px;color:var(--dim);margin-top:10px;line-height:1.4}
+.nt-live[hidden]{display:none}
+</style>
+</head>
+<body>
+
+<!-- ═════════ ÉCRAN ACCUEIL (Welcome) ═════════ -->
+<section id="s-welcome" class="screen welcome hidden">
+  <div class="truck">🚛</div>
+  <div class="logo"><b>ROUT</b><i>IA</i></div>
+  <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
+  <div class="actions">
+    <button class="btn btn-amber" onclick="go('signup')">COMMENCER</button>
+    <button class="btn btn-ghost" onclick="go('login')">DÉJÀ INSCRIT ? <span>SE CONNECTER</span></button>
+    <p style="font-size:10px;line-height:1.5;color:#5A6D8A;text-align:center">Application indépendante et non officielle, sans lien avec une administration. <a href="#" style="color:#8A9BBE" onclick="openPage('sources','SOURCES OFFICIELLES');return false">Sources officielles</a></p>
+  </div>
+</section>
+
+<!-- ═════════ INSCRIPTION ═════════ -->
+<section id="s-signup" class="screen hidden">
+  <div class="form">
+    <div class="logo"><b>ROUT</b><i>IA</i></div>
+    <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
+    <h2>Créer mon profil</h2>
+    <div class="field"><label>Prénom</label><input id="su-name" autocomplete="given-name" placeholder="Ton prénom"></div>
+    <div class="field"><label>Email</label><input id="su-email" type="email" autocomplete="email" placeholder="ton@email.fr"></div>
+    <div class="field"><label>Ton métier</label>
+      <select id="su-spec"></select>
+    </div>
+    <div class="field"><label>Région</label><input id="su-region" placeholder="Ex : Nouvelle-Aquitaine"></div>
+    <div class="field"><label>🔒 Mot de passe (8 caractères minimum)</label><input id="su-pw" type="password" autocomplete="new-password" placeholder="Ton mot de passe"></div>
+    <div class="field"><label>Confirme le mot de passe</label><input id="su-pw2" type="password" autocomplete="new-password" placeholder="Le même mot de passe"></div>
+    <div class="err" id="su-err"></div>
+    <button class="btn btn-amber" id="su-btn" onclick="signup()">C'EST PARTI</button>
+    <button class="btn btn-ghost" onclick="go('login')">DÉJÀ INSCRIT ? <span>SE CONNECTER</span></button>
+    <p class="note">Ton compte est enregistré en ligne : tu retrouves ton profil et ton historique sur un autre téléphone. Ton mot de passe n'est jamais envoyé en clair.<br>
+      <a href="#" onclick="openPage('confidentialite','CONFIDENTIALITÉ');return false">Politique de confidentialité</a></p>
+  </div>
+</section>
+
+<!-- ═════════ CONNEXION ═════════ -->
+<section id="s-login" class="screen hidden">
+  <div class="form">
+    <div class="logo"><b>ROUT</b><i>IA</i></div>
+    <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
+    <h2>Connexion</h2>
+    <div class="field"><label>📧 Email</label><input id="li-email" type="email" autocomplete="email" placeholder="ton@email.fr"></div>
+    <div class="field"><label>🔒 Mot de passe</label><input id="li-pw" type="password" autocomplete="current-password" placeholder="Ton mot de passe"></div>
+    <div class="err" id="li-err"></div>
+    <button class="btn btn-amber" id="li-btn" onclick="login()">SE CONNECTER</button>
+    <button class="btn btn-ghost" onclick="forgotOpen()">MOT DE PASSE OUBLIÉ ?</button>
+    <button class="btn btn-ghost" onclick="go('signup')">PAS ENCORE INSCRIT ? <span>CRÉER UN COMPTE</span></button>
+  </div>
+</section>
+
+<!-- ═════════ MOT DE PASSE OUBLIÉ ═════════ -->
+<section id="s-forgot" class="screen hidden">
+  <div class="form">
+    <div class="logo"><b>ROUT</b><i>IA</i></div>
+    <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
+    <h2>Mot de passe oublié</h2>
+    <div id="fg-step1">
+      <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Indique l'email de ton compte. Un code de réinitialisation est généré (valable 30 minutes).</p>
+      <div class="field"><label>📧 Email</label><input id="fg-email" type="email" autocomplete="email" placeholder="ton@email.fr"></div>
+      <div class="err" id="fg-err1"></div>
+      <button class="btn btn-amber" id="fg-btn1" onclick="forgotSend()">RECEVOIR LE CODE</button>
+      <button class="btn btn-ghost" onclick="$('fg-step1').classList.add('hidden');$('fg-step2').classList.remove('hidden')">J'AI DÉJÀ UN CODE</button>
+    </div>
+    <div id="fg-step2" class="hidden">
+      <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Saisis le code reçu (8 caractères) et choisis ton nouveau mot de passe.</p>
+      <div class="field"><label>📧 Email</label><input id="fg-email2" type="email" autocomplete="email" placeholder="ton@email.fr"></div>
+      <div class="field"><label>🔑 Code</label><input id="fg-code" type="text" autocapitalize="characters" autocomplete="one-time-code" maxlength="12" placeholder="ABCD2345"></div>
+      <div class="field"><label>🔒 Nouveau mot de passe (8 caractères minimum)</label><input id="fg-pw" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>Confirme le mot de passe</label><input id="fg-pw2" type="password" autocomplete="new-password"></div>
+      <div class="err" id="fg-err2"></div>
+      <button class="btn btn-amber" id="fg-btn2" onclick="forgotReset()">CHANGER MON MOT DE PASSE</button>
+    </div>
+    <button class="btn btn-ghost" onclick="go('login')">← RETOUR À LA CONNEXION</button>
+  </div>
+</section>
+
+<!-- ═════════ SÉCURISER MON COMPTE (profils créés avant la v10) ═════════ -->
+<section id="s-migrate" class="screen hidden">
+  <div class="form">
+    <div class="logo"><b>ROUT</b><i>IA</i></div>
+    <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
+    <h2>Sécurise ton compte</h2>
+    <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Ton profil est maintenant sauvegardé en ligne. Choisis un mot de passe : tu pourras retrouver ton profil et ton historique si tu changes de téléphone. Tu gardes tous tes avantages de testeur.</p>
+    <div class="field"><label>📧 Email</label><input id="mg-email" type="email" readonly></div>
+    <div class="field"><label>🔒 Mot de passe (8 caractères minimum)</label><input id="mg-pw" type="password" autocomplete="new-password" placeholder="Ton mot de passe"></div>
+    <div class="field"><label>Confirme le mot de passe</label><input id="mg-pw2" type="password" autocomplete="new-password" placeholder="Le même mot de passe"></div>
+    <div class="err" id="mg-err"></div>
+    <button class="btn btn-amber" id="mg-btn" onclick="migrate()">SÉCURISER MON COMPTE</button>
+    <button class="btn btn-ghost" onclick="startApp()">PLUS TARD</button>
+  </div>
+</section>
+
+<!-- ═════════ APPLICATION ═════════ -->
+<div id="app" class="hidden">
+
+  <!-- ACCUEIL (Maison) -->
+  <div class="tab" id="t-accueil">
+    <div class="header">
+      <div class="row">
+        <div class="logo"><b>ROUT</b><i>IA</i></div>
+        <button class="avatar" id="avatar" onclick="openProfile()">?</button>
+      </div>
+      <div class="hello">BIENVENUE,</div>
+      <div class="hello-name"><span id="uname">Routier</span> 👋</div>
+      <div class="spec" id="uspec">Général</div>
+    </div>
+
+    <!-- NOUVEAUTÉ TESTEURS : connexion Bluetooth au tachygraphe -->
+    <div class="new-tachy" id="newTachy">
+      <div class="nt-badges"><span class="nt-badge">NOUVEAU</span><span class="nt-badge o">TESTEURS</span></div>
+      <div class="nt-row">
+        <div class="nt-ico">📡</div>
+        <div>
+          <h3>Connecte ROUTIA à ton tachygraphe</h3>
+          <p>En avant-première pour les testeurs : tes temps lus directement sur le tachy, en Bluetooth.</p>
+        </div>
+      </div>
+      <ul class="nt-list">
+        <li>Conduite continue, du jour et de la semaine</li>
+        <li>L'heure de ta prochaine pause</li>
+        <li>Sans boîtier, sans abonnement</li>
+      </ul>
+      <div class="nt-btns">
+        <button class="nt-go" onclick="openTachy('')">Essayer maintenant</button>
+        <button class="nt-demo" onclick="openTachy('?demo')">Voir la démo</button>
+      </div>
+      <button class="nt-live" id="ntLive" hidden onclick="openTachy('')"><span class="dot"></span><span id="ntLiveText"></span></button>
+      <div role="button" tabindex="0" onclick="openCard()" style="cursor:pointer;position:relative;z-index:1;margin-top:12px;padding:11px 12px;border-radius:12px;border:1px solid #FFAA0055;background:#FFAA0010">
+        <div style="font-size:13.5px;font-weight:800;color:#FFAA00">💳 Nouveau : lis ta carte conducteur ›</div>
+        <div style="font-size:12px;color:var(--textD);line-height:1.45;margin-top:3px">Récupère tes jours passés dans le chrono. Connecte ton tachy puis touche « Lire ma carte ». Bêta : à faire à l'arrêt.</div>
+      </div>
+      <div class="nt-foot">Il faut un tachygraphe intelligent récent (VDO DTCO 4.1, Stoneridge SE5000 Smart 2) et un téléphone Android. Ton avis compte : dis-nous si ça marche dans ton camion !</div>
+    </div>
+
+    <div class="block"><iframe data-page="stats" style="height:150px" allow="geolocation" scrolling="no" title="Stats"></iframe></div>
+
+    <div class="quick">
+      <button class="q" onclick="tab('ia')"><span class="e">🤖</span><span class="t">Mon IA</span><span class="s">Assistant</span></button>
+      <button class="q" onclick="tab('carte')"><span class="e">🅿️</span><span class="t">Parking</span><span class="s">PL</span></button>
+      <button class="q" onclick="openPage('sante','SANTÉ')"><span class="e">💊</span><span class="t">Santé</span><span class="s">Bien-être</span></button>
+      <button class="q" onclick="openPage('urgence','URGENCES')"><span class="e">🔧</span><span class="t">Garage</span><span class="s">Urgences PL</span></button>
+    </div>
+
+    <div class="block-title">⏱ TEMPS DE CONDUITE</div>
+    <div class="block"><iframe data-page="chronoMini" style="height:170px" title="Chrono" scrolling="no"></iframe></div>
+
+    <div class="block-title">🚨 ALERTES ROUTE</div>
+    <div class="block"><iframe data-page="alertesCompact" style="height:200px" allow="geolocation" scrolling="no" title="Alertes"></iframe></div>
+
+    <div class="block-title">📦 MA MISSION DU JOUR</div>
+    <div class="block"><iframe data-page="mission" style="height:150px" scrolling="no" title="Mission"></iframe></div>
+
+    <div class="block-title">⛽ CARBURANT</div>
+    <div class="block"><iframe data-page="carburantCompact" style="height:300px" allow="geolocation" scrolling="no" title="Carburant"></iframe></div>
+
+    <div class="block-title">🔧 SERVICES PL</div>
+    <div class="block"><iframe data-page="servicesCompact" style="height:300px" allow="geolocation" scrolling="no" title="Services"></iframe></div>
+
+    <div class="block"><iframe data-page="urgence" style="height:90px" allow="geolocation" loading="lazy" title="Urgence"></iframe></div>
+    <div style="height:10px"></div>
+  </div>
+
+  <!-- CHRONO -->
+  <div class="tab full hidden" id="t-chrono"><iframe data-page="chrono" allow="geolocation" title="Chrono RSE"></iframe></div>
+  <!-- IA -->
+  <div class="tab full hidden" id="t-ia"><iframe data-page="agents" title="Agents IA"></iframe></div>
+  <!-- CARTE -->
+  <div class="tab full hidden" id="t-carte"><iframe data-page="carte" allow="geolocation" title="Carte"></iframe></div>
+  <!-- ROUTIERS -->
+  <div class="tab full hidden" id="t-routiers"><iframe data-page="communaute" allow="geolocation" title="Communauté"></iframe></div>
+
+  <nav>
+    <button data-t="accueil" class="on" onclick="tab('accueil')"><span class="i">🏠</span>ACCUEIL</button>
+    <button data-t="chrono" onclick="tab('chrono')"><span class="i">⏱️</span>CHRONO</button>
+    <button data-t="ia" onclick="tab('ia')"><span class="i">🤖</span>IA</button>
+    <button data-t="carte" onclick="tab('carte')"><span class="i">🗺️</span>CARTE</button>
+    <button data-t="routiers" onclick="tab('routiers')"><span class="i">👥</span>ROUTIERS</button>
+  </nav>
+</div>
+
+<div id="offline" class="offline hidden">Hors connexion — certaines données sont indisponibles</div>
+
+<script src="config.js"></script>
+<script src="metiers.js"></script>
+<script src="auth.js"></script>
+<script>
+const C = window.ROUTIA_CONFIG;
+document.getElementById('su-spec').innerHTML = METIERS.map(g => `<optgroup label="${g.g}">` + g.items.map(([l]) => `<option>${l}</option>`).join('') + '</optgroup>').join('');
+const $ = id => document.getElementById(id);
+
+/* ── Stockage sûr (certaines WebViews bloquent localStorage) ── */
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} },
+  del(k){ try{ localStorage.removeItem(k); }catch{} },
+};
+
+/* ── Navigation entre écrans d'entrée ── */
+const SCREENS = ['welcome','signup','login','migrate','forgot'];
+function go(name){
+  SCREENS.forEach(s => $('s-'+s).classList.toggle('hidden', s !== name));
+  $('app').classList.add('hidden');
+}
+
+/* ── Profil ── */
+function validEmail(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e); }
+
+const MIN_PW = 8;
+function busy(btnId, on, label){ const b = $(btnId); if (!b) return; b.disabled = on; if (label) b.textContent = on ? 'UN INSTANT…' : label; }
+
+async function signup(){
+  const name = $('su-name').value.trim();
+  const email = $('su-email').value.trim().toLowerCase();
+  const pw = $('su-pw').value;
+  $('su-err').textContent = '';
+  if (!name) return $('su-err').textContent = 'Indique ton prénom.';
+  if (!validEmail(email)) return $('su-err').textContent = 'Adresse email invalide.';
+  if (pw.length < MIN_PW) return $('su-err').textContent = 'Mot de passe : 8 caractères minimum.';
+  if (pw !== $('su-pw2').value) return $('su-err').textContent = 'Les deux mots de passe sont différents.';
+  busy('su-btn', true, "C'EST PARTI");
+  const r = await ROUTIA_AUTH.signup({ name, email, spec: $('su-spec').value, region: $('su-region').value.trim(), password: pw });
+  busy('su-btn', false, "C'EST PARTI");
+  if (!r.ok) return $('su-err').textContent = r.error;
+  startApp();
+}
+
+async function login(){
+  const email = $('li-email').value.trim().toLowerCase();
+  const pw = $('li-pw').value;
+  $('li-err').textContent = '';
+  if (!validEmail(email)) return $('li-err').textContent = 'Adresse email invalide.';
+  if (!pw) return $('li-err').textContent = 'Indique ton mot de passe.';
+  busy('li-btn', true, 'SE CONNECTER');
+  const r = await ROUTIA_AUTH.login(email, pw);
+  busy('li-btn', false, 'SE CONNECTER');
+  if (!r.ok) return $('li-err').textContent = r.error;
+  startApp();
+}
+
+function forgotOpen(){
+  $('fg-email').value = $('li-email').value; $('fg-email2').value = $('li-email').value;
+  $('fg-err1').textContent = ''; $('fg-err2').textContent = '';
+  $('fg-step1').classList.remove('hidden'); $('fg-step2').classList.add('hidden');
+  go('forgot');
+}
+async function forgotSend(){
+  const email = $('fg-email').value.trim().toLowerCase();
+  $('fg-err1').textContent = '';
+  if (!validEmail(email)) return $('fg-err1').textContent = 'Adresse email invalide.';
+  busy('fg-btn1', true, 'RECEVOIR LE CODE');
+  const r = await ROUTIA_AUTH.forgot(email);
+  busy('fg-btn1', false, 'RECEVOIR LE CODE');
+  if (!r.ok) return $('fg-err1').textContent = r.error;
+  $('fg-email2').value = email;
+  $('fg-step1').classList.add('hidden'); $('fg-step2').classList.remove('hidden');
+  $('fg-err2').style.color = '#6BD08A'; $('fg-err2').textContent = 'Demande envoyée. Saisis le code dès que tu l\'as reçu.';
+}
+async function forgotReset(){
+  const email = $('fg-email2').value.trim().toLowerCase(), code = $('fg-code').value.trim(), pw = $('fg-pw').value;
+  const e = $('fg-err2'); e.style.color = ''; e.textContent = '';
+  if (!validEmail(email)) return e.textContent = 'Adresse email invalide.';
+  if (code.replace(/[^A-Za-z0-9]/g,'').length !== 8) return e.textContent = 'Le code fait 8 caractères.';
+  if (pw.length < MIN_PW) return e.textContent = 'Mot de passe : 8 caractères minimum.';
+  if (pw !== $('fg-pw2').value) return e.textContent = 'Les deux mots de passe sont différents.';
+  busy('fg-btn2', true, 'CHANGER MON MOT DE PASSE');
+  const r = await ROUTIA_AUTH.reset(email, code, pw);
+  if (!r.ok) { busy('fg-btn2', false, 'CHANGER MON MOT DE PASSE'); return e.textContent = r.error; }
+  const l = await ROUTIA_AUTH.login(email, pw);
+  busy('fg-btn2', false, 'CHANGER MON MOT DE PASSE');
+  if (l.ok) return startApp();
+  $('li-email').value = email; go('login'); $('li-err').textContent = 'Mot de passe changé : connecte-toi.';
+}
+
+/* Profil créé avant la v10 (sans mot de passe) : on le met en ligne avec un mot de passe */
+async function migrate(){
+  const u = store.get('routia_user') || {};
+  const pw = $('mg-pw').value;
+  $('mg-err').textContent = '';
+  if (pw.length < MIN_PW) return $('mg-err').textContent = 'Mot de passe : 8 caractères minimum.';
+  if (pw !== $('mg-pw2').value) return $('mg-err').textContent = 'Les deux mots de passe sont différents.';
+  busy('mg-btn', true, 'SÉCURISER MON COMPTE');
+  const r = await ROUTIA_AUTH.signup({ name: u.name || 'Routier', email: u.email, spec: u.spec || '', region: u.region || '', password: pw });
+  busy('mg-btn', false, 'SÉCURISER MON COMPTE');
+  if (r.ok) return startApp();
+  if (r.status === 409) { $('li-email').value = u.email; go('login'); return $('li-err').textContent = 'Un compte existe déjà avec cet email : connecte-toi avec ton mot de passe.'; }
+  $('mg-err').textContent = r.error;
+}
+
+async function logout(){
+  closeSheet();
+  try { await ROUTIA_AUTH.logout(); } catch {}
+  store.del('routia_user');
+  go('welcome');
+}
+
+/* Changer le mot de passe / supprimer le compte */
+function pwSheet(mode){
+  closeSheet();
+  const del = mode === 'delete';
+  const s = document.createElement('div');
+  s.className = 'sheet'; s.id = 'sheet';
+  s.onclick = e => { if (e.target === s) closeSheet(); };
+  s.innerHTML = `<div class="card">
+      <h3>${del ? 'Supprimer mon compte' : 'Changer mon mot de passe'}</h3>
+      <p>${del ? 'Ton profil et ton historique en ligne seront effacés définitivement. Cette action est irréversible.' : 'Les autres appareils seront déconnectés.'}</p>
+      <div class="field"><label>Mot de passe actuel</label><input id="pw-old" type="password" autocomplete="current-password"></div>
+      ${del ? '' : '<div class="field"><label>Nouveau mot de passe (8 caractères minimum)</label><input id="pw-new" type="password" autocomplete="new-password"></div>'}
+      <div class="err" id="pw-err"></div>
+      <button class="item ${del ? 'danger' : ''}" id="pw-btn">${del ? '🗑 SUPPRIMER DÉFINITIVEMENT' : 'ENREGISTRER'}</button>
+      <button class="item" onclick="closeSheet()">Annuler</button>
+    </div>`;
+  document.body.appendChild(s);
+  $('pw-btn').onclick = async () => {
+    const old = $('pw-old').value; $('pw-err').textContent = '';
+    if (!old) return $('pw-err').textContent = 'Indique ton mot de passe actuel.';
+    if (!del && $('pw-new').value.length < MIN_PW) return $('pw-err').textContent = 'Nouveau mot de passe : 8 caractères minimum.';
+    $('pw-btn').disabled = true;
+    const r = del ? await ROUTIA_AUTH.deleteAccount(old) : await ROUTIA_AUTH.changePassword(old, $('pw-new').value);
+    $('pw-btn').disabled = false;
+    if (!r.ok) return $('pw-err').textContent = r.error;
+    if (del) { store.del('routia_user'); store.set('routia_accounts', {}); closeSheet(); go('welcome'); }
+    else { closeSheet(); }
+  };
+}
+
+/* ── Chargement paresseux des pages intégrées ── */
+function loadFrames(root){
+  root.querySelectorAll('iframe[data-page]').forEach(f => {
+    if (f.dataset.loaded) return;
+    const url = C.PAGES[f.dataset.page];
+    if (!url) return;
+    f.dataset.loaded = '1';
+    /* Pages de ce site : la hauteur du bloc suit automatiquement le contenu */
+    if (!/^https?:/.test(url) && !f.closest('.full')) f.addEventListener('load', () => autoHeight(f));
+    f.src = url;
+  });
+}
+function autoHeight(f){
+  try {
+    const doc = f.contentDocument; if (!doc) return;
+    const fit = () => { const h = doc.body.scrollHeight; if (h > 40) f.style.height = h + 'px'; };
+    fit();
+    new ResizeObserver(fit).observe(doc.body);
+  } catch {}
+}
+
+/* ── Onglets ── */
+let current = 'accueil';
+function tab(name){
+  current = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('hidden', t.id !== 't-'+name));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === name));
+  loadFrames($('t-'+name));
+  store.set('routia_tab', name);
+}
+
+/* ── Pages superposées ── */
+function openPage(page, title){
+  closeOverlay();
+  const ov = document.createElement('div');
+  ov.className = 'overlay'; ov.id = 'overlay';
+  ov.innerHTML = `<div class="ov-bar"><button aria-label="Retour" onclick="closeOverlay()">←</button><span></span></div>
+    <iframe allow="geolocation" title=""></iframe>`;
+  ov.querySelector('span').textContent = title;
+  ov.querySelector('iframe').title = title;
+  ov.querySelector('iframe').src = C.PAGES[page];
+  document.body.appendChild(ov);
+  history.pushState({ov:1}, '');
+}
+function closeOverlay(){ const o = $('overlay'); if (o) o.remove(); }
+
+/* ── Menu profil ── */
+function openProfile(){
+  const u = store.get('routia_user') || {};
+  const s = document.createElement('div');
+  s.className = 'sheet'; s.id = 'sheet';
+  s.onclick = e => { if (e.target === s) closeSheet(); };
+  s.innerHTML = `<div class="card">
+      <h3></h3><p></p>
+      <label style="display:block;font-size:12px;color:var(--textD);margin:4px 0 6px">Mon métier</label>
+      <select class="item" id="sheet-spec" style="appearance:auto"></select>
+      <button class="item" onclick="closeSheet();openPage('confidentialite','CONFIDENTIALITÉ')">🔒 Politique de confidentialité</button>
+      <button class="item" onclick="closeSheet();openPage('sources','SOURCES OFFICIELLES')">📚 Sources officielles</button>
+      <button class="item" onclick="closeSheet();openPage('cgu','CONDITIONS D\'UTILISATION')">📄 Conditions d'utilisation</button>
+      <button class="item" onclick="closeSheet();openPage('suppression','SUPPRESSION DU COMPTE')">🌐 Page web de suppression du compte</button>
+      <button class="item" onclick="pwSheet('change')">🔑 Changer mon mot de passe</button>
+      <button class="item danger" onclick="pwSheet('delete')">🗑 Supprimer mon compte et mes données</button>
+      <button class="item danger" onclick="logout()">⎋ Se déconnecter</button>
+    </div>`;
+  s.querySelector('h3').textContent = u.name || 'Profil';
+  s.querySelector('p').textContent = [u.email, u.region].filter(Boolean).join(' · ');
+  document.body.appendChild(s);
+  const sel = $('sheet-spec');
+  sel.innerHTML = METIERS.map(g => `<optgroup label="${g.g}">` + g.items.map(([l]) => `<option>${l}</option>`).join('') + '</optgroup>').join('');
+  sel.value = u.spec;
+  sel.onchange = () => {
+    u.spec = sel.value; store.set('routia_user', u); ROUTIA_AUTH.saveProfile(u);
+    const acc = store.get('routia_accounts') || {}; if (acc[u.email]) { acc[u.email].spec = u.spec; store.set('routia_accounts', acc); }
+    $('uspec').textContent = '🚛 ' + u.spec + (u.region ? ' · ' + u.region : '');
+  };
+}
+function closeSheet(){ const s = $('sheet'); if (s) s.remove(); }
+
+/* ── Tachygraphe : la page reste ouverte en arrière-plan pour garder la connexion Bluetooth ── */
+function openTachy(q){
+  let ov = $('tachyOv');
+  const want = 'tachy.html' + (q || '');
+  if (ov && q === '?demo' && !ov.dataset.src.endsWith('?demo') && !ov.dataset.live){ ov.remove(); ov = null; }
+  if (!ov){
+    ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'tachyOv'; ov.dataset.src = want;
+    ov.innerHTML = `<div class="ov-bar"><button aria-label="Retour" onclick="history.back()">←</button><span>TACHYGRAPHE</span></div>
+      <iframe allow="bluetooth; serial; geolocation" title="Tachygraphe"></iframe>`;
+    ov.querySelector('iframe').src = want;
+    document.body.appendChild(ov);
+  }
+  ov.classList.remove('hidden');
+  history.pushState({tachy:1}, '');
+}
+/* Annonce de l'accueil : ouvre la page tachy directement sur la carte (sans la recharger si elle est déjà ouverte) */
+function openCard(){
+  openTachy('');
+  const f = $('tachyOv').querySelector('iframe');
+  const go = () => { const c = f.contentDocument && f.contentDocument.getElementById('vCard'); if (c) c.scrollIntoView({ block:'center' }); return !!c; };
+  if (!go()) f.addEventListener('load', () => setTimeout(go, 400), { once:true });
+}
+/* v10.16 : au démarrage, si le tachy était connecté, la page tachy se charge en arrière-plan pour se reconnecter toute seule */
+function preloadTachy(){
+  if ($('tachyOv')) return;
+  const ov = document.createElement('div'); ov.className = 'overlay hidden'; ov.id = 'tachyOv'; ov.dataset.src = 'tachy.html';
+  ov.innerHTML = `<div class="ov-bar"><button aria-label="Retour" onclick="history.back()">←</button><span>TACHYGRAPHE</span></div>
+      <iframe allow="bluetooth; serial; geolocation" title="Tachygraphe"></iframe>`;
+  ov.querySelector('iframe').src = 'tachy.html';
+  document.body.appendChild(ov);
+}
+function hideTachy(){ const ov = $('tachyOv'); if (ov) ov.classList.add('hidden'); }
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'routia-tachy-back') history.back();
+  if (e.data.type === 'routia-tachy'){
+    const ov = $('tachyOv'); if (ov) ov.dataset.live = e.data.connected ? '1' : '';
+    $('ntLive').hidden = !e.data.connected;
+    $('ntLiveText').innerHTML = e.data.connected ? `<b>Tachy connecté</b> · ${e.data.summary || ''}` : '';
+  }
+});
+
+/* ── Bouton retour Android ── */
+window.addEventListener('popstate', () => {
+  const t = $('tachyOv'); if (t && !t.classList.contains('hidden')) { hideTachy(); return; }
+  if ($('overlay')) { closeOverlay(); return; }
+  if ($('sheet')) { closeSheet(); return; }
+  if (!$('app').classList.contains('hidden') && current !== 'accueil') { tab('accueil'); history.pushState({}, ''); }
+});
+
+/* ── Démarrage ── */
+function startApp(){
+  const u = store.get('routia_user');
+  SCREENS.forEach(s => $('s-'+s).classList.add('hidden'));
+  $('app').classList.remove('hidden');
+  $('uname').textContent = u.name;
+  $('uspec').textContent = '🚛 ' + u.spec + (u.region ? ' · ' + u.region : '');
+  $('avatar').textContent = u.name.charAt(0).toUpperCase();
+  history.replaceState({}, ''); history.pushState({}, '');
+  tab('accueil');
+  ROUTIA_AUTH.syncNow(true);
+  try{ if (localStorage.getItem('routia_tachy_auto')) setTimeout(preloadTachy, 1500); }catch{}
+}
+
+function updateOnline(){ $('offline').classList.toggle('hidden', navigator.onLine); }
+window.addEventListener('online', updateOnline);
+window.addEventListener('offline', updateOnline);
+updateOnline();
+
+(function boot(){
+  const u = store.get('routia_user');
+  if (!u) return go('welcome');
+  if (ROUTIA_AUTH.hasToken()) return startApp();
+  /* Profil sans session : compte déjà en ligne -> connexion ; sinon (profil d'avant la v10) -> sécuriser le compte */
+  if (u.srv) { $('li-email').value = u.email || ''; return go('login'); }
+  $('mg-email').value = u.email || '';
+  go('migrate');
+})();
+
+if (!window.Capacitor && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+<!-- Chrono automatique GPS (réglage dans l'onglet Chrono) -->
+<script src="rse.js"></script>
+<script src="auto.js"></script>
+<!-- Alertes du chrono sur l'écran du téléphone -->
+<script src="notif.js"></script>
+<script src="natif.js"></script>
+<!-- v10.5 : ROUTIA ouverte ailleurs que dans Chrome (Samsung Internet, fenêtre simplifiée) : position et tachy impossibles -->
+<script>
+(function(){
+  const ua = navigator.userAgent || '', android = /Android/i.test(ua);
+  const samsung = /SamsungBrowser/i.test(ua), webview = /; wv\)/.test(ua), firefox = /Firefox/i.test(ua);
+  const noBt = !navigator.bluetooth;
+  const force = /[?&]diag\b/.test(location.search);
+  let skip = 0; try { skip = +localStorage.getItem('routia_engine_skip') || 0; } catch (e) {}
+  const bad = android && (samsung || webview || firefox || noBt);
+  if (window.Capacitor || (!force && (!bad || Date.now() < skip))) return;
+  const where = samsung ? 'Samsung Internet' : webview ? 'une fenêtre simplifiée (WebView)' : firefox ? 'Firefox' : 'un navigateur sans Bluetooth';
+  async function report(){
+    let geo = '?'; try { geo = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) {}
+    let v = '?'; try { v = (await caches.keys()).filter(k => /^routia-v/.test(k)).join(','); } catch (e) {}
+    return 'Diagnostic ROUTIA\nVersion : ' + v + '\nOuvert dans : ' + where + (bad ? '' : ' (OK)') +
+      '\nBluetooth navigateur : ' + (noBt ? 'NON' : 'oui') + '\nAutorisation position : ' + geo +
+      '\nMode appli : ' + (matchMedia('(display-mode: standalone)').matches ? 'oui' : 'non') + '\n' + ua;
+  }
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:10px;right:10px;bottom:84px;z-index:9999;background:#1E1606;border:1px solid #4A3510;border-radius:14px;padding:12px;color:#FFD27A;font:12.5px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 8px 30px #000a';
+  box.innerHTML = bad
+    ? '<b>⚠️ ROUTIA s\'ouvre dans ' + where + ' au lieu de Chrome.</b> La position et la connexion au tachy ne peuvent pas marcher comme ça.<br>' +
+      '<b>Solution :</b> Paramètres du téléphone › Applications › Choisir les applis par défaut › Appli de navigation › <b>Chrome</b>. Vérifie aussi que Chrome est à jour sur le Play Store. Puis désinstalle ROUTIA et réinstalle-la depuis le Play Store.'
+    : '<b>Diagnostic ROUTIA</b> : ROUTIA tourne bien dans Chrome.';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px';
+  const b1 = document.createElement('button'), b2 = document.createElement('button');
+  b1.textContent = '📋 Copier le diagnostic'; b2.textContent = 'Plus tard';
+  [b1, b2].forEach(b => b.style.cssText = 'flex:1;border-radius:10px;padding:8px;font:700 12px inherit;font-family:inherit;border:1px solid #4A3510;background:transparent;color:#FFD27A');
+  b1.style.background = '#FFAA00'; b1.style.color = '#000'; b1.style.border = 'none';
+  b1.onclick = async () => { const t = await report(); try { await navigator.clipboard.writeText(t); b1.textContent = '✅ Copié, envoie-le à ROUTIA'; } catch (e) { prompt('Copie ce texte :', t); } };
+  b2.onclick = () => { try { localStorage.setItem('routia_engine_skip', String(Date.now() + 3 * 86400000)); } catch (e) {} box.remove(); };
+  row.append(b1, b2); box.append(row);
+  const put = () => document.body.appendChild(box);
+  document.body ? put() : addEventListener('DOMContentLoaded', put);
+})();
+</script>
+</body>
+</html>

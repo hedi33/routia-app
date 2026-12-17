@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Stats ROUTIA</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s2:#0C1220;--border:#1A2840;--cyan:#00DFFF;--green:#00E87A;--yellow:#FFE000;
+    --amber:#FFAA00;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A;--mono:'Courier New',monospace}
+  html,body{overflow:hidden;width:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+  body{display:flex;flex-direction:column;justify-content:flex-start;padding:10px 12px}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;animation:fadeUp .35s ease}
+  .box{background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:12px 6px 10px;text-align:center;transition:border-color .4s,box-shadow .4s}
+  .ico{font-size:20px;margin-bottom:5px;display:block}
+  .val{font-family:var(--mono);font-size:18px;font-weight:700;line-height:1;min-height:18px}
+  .val small{font-size:9px;font-weight:400}
+  .lbl{font-size:9px;color:var(--textD);margin-top:4px;letter-spacing:.4px}
+  .sub{font-size:8px;color:var(--dim);margin-top:3px;line-height:1.35;min-height:10px}
+  .sp{width:14px;height:14px;border:2px solid var(--border);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:6px}
+  .upd{font-size:9px;color:var(--dim)}
+  .rbtn{background:none;border:1px solid var(--border);border-radius:20px;color:var(--dim);font-size:10px;padding:3px 9px;font-family:inherit}
+  .rbtn:active{border-color:var(--amber);color:var(--amber)}
+  .gps{display:none;align-items:center;gap:4px;font-size:9px;color:var(--green)}
+  .gps i{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+  .gps.off{color:var(--amber)} .gps.off i{background:var(--amber)}
+  /* Saisie manuelle de la ville */
+  .manual{display:none;gap:6px;margin-top:8px}
+  #bk{cursor:pointer}
+  .manual input{flex:1;background:var(--s2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:6px 9px;font-size:12px;outline:none;min-width:0}
+  .manual input:focus{border-color:var(--amber)}
+  .manual button{background:var(--amber);border:none;border-radius:10px;color:#040608;font-weight:800;font-size:11px;padding:0 10px}
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="box" id="bk"><span class="ico">📍</span>
+    <div class="val" id="kv" style="color:var(--cyan)"><span class="sp" style="border-top-color:var(--cyan)"></span></div>
+    <div class="lbl">KM AUJOURD'HUI ✏️</div><div class="sub" id="ks">GPS…</div></div>
+  <div class="box" id="bf"><span class="ico">⛽</span>
+    <div class="val" id="fv" style="color:var(--green)"><span class="sp" style="border-top-color:var(--green)"></span></div>
+    <div class="lbl">GAZOLE</div><div class="sub" id="fs">Stations…</div></div>
+  <div class="box" id="bm"><span class="ico" id="mi">🌤️</span>
+    <div class="val" id="mv" style="color:var(--yellow)"><span class="sp" style="border-top-color:var(--yellow)"></span></div>
+    <div class="lbl">MÉTÉO ROUTE</div><div class="sub" id="ms">Chargement…</div></div>
+</div>
+
+<div class="manual" id="manual">
+  <input id="city" placeholder="GPS indisponible — ta ville ?" autocomplete="address-level2">
+  <button onclick="setCity()">OK</button>
+</div>
+
+<div class="manual" id="kmEdit">
+  <input id="kmIn" inputmode="decimal" placeholder="Km du jour (ex : 412)">
+  <button onclick="setKm()">OK</button>
+</div>
+
+<div class="footer">
+  <span class="gps" id="gb"><i></i><span id="gbt">GPS actif</span></span>
+  <span class="upd" id="upd"></span>
+  <button class="rbtn" onclick="run()">↺ Actualiser</button>
+</div>
+
+<script src="fuel.js"></script>
+<script>
+const RAY = 20;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} },
+};
+const pad = n => String(n).padStart(2,'0');
+const now = () => { const d = new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+const val = (id, v, unit, color) => $(id).innerHTML = `<span style="color:${color}">${v}<small>${unit}</small></span>`;
+const spin = (id, c) => $(id).innerHTML = `<span class="sp" style="border-top-color:${c}"></span>`;
+
+function dist(a1,o1,a2,o2){
+  const R=6371, dL=(a2-a1)*Math.PI/180, dG=(o2-o1)*Math.PI/180;
+  const a=Math.sin(dL/2)**2+Math.cos(a1*Math.PI/180)*Math.cos(a2*Math.PI/180)*Math.sin(dG/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+/* ═════ GPS : position ponctuelle avec message d'erreur clair ═════ */
+function getGPS(){
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej({code:'none'});
+    const ok = p => res({lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy});
+    navigator.geolocation.getCurrentPosition(ok,
+      // v10.4 : GPS lent ou indisponible : on réessaie avec la position wifi / antennes
+      e => e && e.code === 1 ? rej(e) : navigator.geolocation.getCurrentPosition(ok, rej, {timeout:15000, maximumAge:600000, enableHighAccuracy:false}),
+      {timeout:12000, maximumAge:60000, enableHighAccuracy:true});
+  });
+}
+function gpsError(e){
+  if (e && e.code === 1) return 'GPS refusé';
+  if (e && e.code === 3) return 'GPS trop lent';
+  if (e && e.code === 'none') return 'GPS absent';
+  return 'GPS indisponible';
+}
+
+/* ═════ KM : cumul des déplacements de la journée (sans clé Google) ═════ */
+function kmState(){
+  const today = new Date().toDateString();
+  let s = store.get('routia_km');
+  if (!s || s.date !== today) s = {date:today, km:0, last:null};
+  return s;
+}
+function showKm(s, sub){
+  val('kv', s.km < 10 ? s.km.toFixed(1) : Math.round(s.km), 'km', 'var(--cyan)');
+  $('ks').textContent = sub;
+  $('bk').style.borderColor = '#00DFFF50';
+}
+function addPoint(lat, lng, acc){
+  const s = kmState();
+  if (acc && acc > 100) { showKm(s, 'Signal GPS faible'); return; }   // point trop imprécis
+  if (!s.last) {
+    s.last = {lat, lng, t:Date.now()};
+  } else {
+    const d = dist(s.last.lat, s.last.lng, lat, lng);
+    /* On ne déplace le point de référence que quand la distance est comptée :
+       sinon les petits pas successifs (<50 m) n'étaient jamais additionnés. */
+    if (d >= 0.05 && d < 200) { s.km += d; s.last = {lat, lng, t:Date.now()}; }
+    else if (d >= 200) s.last = {lat, lng, t:Date.now()};   // saut aberrant : on repart de là
+  }
+  store.set('routia_km', s);
+  showKm(s, s.km === 0 ? 'Départ enregistré ✓' : 'Garde l\'appli ouverte');
+}
+/* Correction manuelle des km (tap sur la case) */
+$('bk').onclick = () => { const e = $('kmEdit'); e.style.display = e.style.display === 'flex' ? 'none' : 'flex'; if (e.style.display === 'flex') $('kmIn').focus(); };
+function setKm(){
+  const v = parseFloat(String($('kmIn').value).replace(',', '.'));
+  if (isNaN(v) || v < 0 || v > 2000) { $('kmIn').value = ''; $('kmIn').placeholder = 'Nombre invalide'; return; }
+  const s = kmState(); s.km = v; store.set('routia_km', s);
+  $('kmEdit').style.display = 'none'; $('kmIn').value = '';
+  showKm(s, 'Corrigé à la main ✓');
+}
+let watchId = null;
+function startWatch(){
+  if (watchId !== null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(
+    p => addPoint(p.coords.latitude, p.coords.longitude, p.coords.accuracy),
+    () => {}, {enableHighAccuracy:true, maximumAge:30000, timeout:30000});
+}
+
+/* ═════ CARBURANT : API officielle prix-carburants (via fuel.js) ═════ */
+async function loadFuel(lat, lng){
+  try {
+    const list = await RoutiaFuel.cheapest('gazole', lat, lng, RAY, 1);
+    const s = list[0];
+    if (!s) return loadFuelNational();
+    val('fv', s.prix.toFixed(3), '€/L', 'var(--green)');
+    $('fs').textContent = `${s.ville || 'Station'} · ${RoutiaFuel.fmtKm(s.km)}`;
+    $('bf').style.borderColor = '#00E87A50';
+  } catch { loadFuelNational(); }
+}
+async function loadFuelNational(){
+  try {
+    const s = (await RoutiaFuel.cheapest('gazole', null, null, 0, 1))[0];
+    if (!s) throw 0;
+    val('fv', s.prix.toFixed(3), '€/L', 'var(--green)');
+    $('fs').textContent = 'Meilleur prix France';
+  } catch { val('fv', '--', '', 'var(--green)'); $('fs').textContent = 'Réseau indisponible'; }
+}
+
+/* ═════ MÉTÉO : open-meteo (gratuit, sans clé) ═════ */
+const WMO = {0:['☀️','Ciel clair'],1:['🌤️','Peu nuageux'],2:['⛅','Nuageux'],3:['☁️','Couvert'],45:['🌫️','Brouillard'],48:['🌫️','Brouillard givrant'],
+  51:['🌦️','Bruine'],53:['🌦️','Bruine'],55:['🌧️','Bruine forte'],56:['🧊','Bruine verglaçante'],57:['🧊','Bruine verglaçante'],
+  61:['🌧️','Pluie faible'],63:['🌧️','Pluie'],65:['🌧️','Forte pluie'],66:['🧊','Pluie verglaçante'],67:['🧊','Pluie verglaçante'],
+  71:['❄️','Neige faible'],73:['❄️','Neige'],75:['❄️','Forte neige'],77:['❄️','Grésil'],80:['🌦️','Averses'],81:['🌧️','Averses'],82:['⛈️','Averses violentes'],
+  85:['🌨️','Averses de neige'],86:['🌨️','Averses de neige'],95:['⛈️','Orage'],96:['⛈️','Orage grêle'],99:['⛈️','Orage grêle']};
+async function loadMeteo(lat, lng){
+  try {
+    const d = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m&timezone=auto`).then(r => r.json());
+    const c = d.current; const w = WMO[c.weather_code] || ['🌤️',''];
+    $('mi').textContent = w[0];
+    val('mv', Math.round(c.temperature_2m) + '°', 'C', 'var(--yellow)');
+    const gust = Math.round(c.wind_gusts_10m);
+    $('ms').textContent = `${w[1]} · ${Math.round(c.wind_speed_10m)}km/h` + (gust >= 70 ? ` ⚠️ rafales ${gust}` : '');
+    $('bm').style.borderColor = gust >= 70 || [56,57,66,67,71,73,75,95,96,99].includes(c.weather_code) ? '#FF555580' : '#FFE00050';
+  } catch { val('mv', '--°', '', 'var(--yellow)'); $('ms').textContent = 'Réseau indisponible'; }
+}
+
+/* ═════ Ville saisie à la main (repli si GPS bloqué) ═════ */
+async function setCity(){
+  const q = $('city').value.trim(); if (!q) return;
+  try {
+    const d = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=fr&countryCode=FR`).then(r => r.json());
+    const p = d.results && d.results[0];
+    if (!p) { $('city').value = ''; $('city').placeholder = 'Ville introuvable'; return; }
+    store.set('routia_city', {name:p.name, lat:p.latitude, lng:p.longitude});
+    run();
+  } catch { $('city').placeholder = 'Réseau indisponible'; }
+}
+
+/* ═════ Chargement principal ═════ */
+async function run(){
+  spin('kv','var(--cyan)'); spin('fv','var(--green)'); spin('mv','var(--yellow)');
+  $('ks').textContent = 'GPS…'; $('fs').textContent = 'Stations…'; $('ms').textContent = 'Chargement…';
+
+  let pos = null, label = '';
+  try {
+    pos = await getGPS();
+    $('gb').className = 'gps'; $('gb').style.display = 'inline-flex'; $('gbt').textContent = 'GPS actif';
+    $('manual').style.display = 'none';
+    addPoint(pos.lat, pos.lng, pos.acc);
+    startWatch();
+  } catch (e) {
+    const city = store.get('routia_city');
+    const s = kmState();
+    $('gb').className = 'gps off'; $('gb').style.display = 'inline-flex'; $('gbt').textContent = gpsError(e);
+    val('kv', s.km ? Math.round(s.km) : '--', s.km ? 'km' : '', 'var(--dim)');
+    $('ks').textContent = 'Active le GPS';
+    $('manual').style.display = 'flex';
+    if (city) { pos = {lat:city.lat, lng:city.lng}; label = city.name; $('city').placeholder = `${city.name} (changer ?)`; }
+  }
+
+  if (pos) {
+    await Promise.all([loadFuel(pos.lat, pos.lng), loadMeteo(pos.lat, pos.lng)]);
+    if (label) $('ms').textContent = label + ' · ' + $('ms').textContent;
+  } else {
+    await loadFuelNational();
+    val('mv', '--°', '', 'var(--yellow)'); $('ms').textContent = 'Indique ta ville';
+  }
+  $('upd').textContent = 'Mis à jour ' + now();
+}
+
+run();
+setInterval(run, 10 * 60 * 1000);   // rafraîchit toutes les 10 min
+</script>
+<script src="legal.js" data-src="https://www.prix-carburants.gouv.fr" data-label="prix-carburants.gouv.fr"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "appId": "com.hedirabhi.routia.natif",
+  "appName": "ROUTIA natif",
+  "webDir": "www",
+  "server": { "hostname": "routia-app.netlify.app", "androidScheme": "https" },
+  "android": { "backgroundColor": "#040608" }
+}

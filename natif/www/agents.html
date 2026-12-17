@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Agents IA — ROUTIA</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#040608;--s1:#0A0F18;--s2:#0C1220;--border:#1A2840;--amber:#FFAA00;--text:#E4EBF8;--textD:#8A9BBE;--dim:#3A4D6A}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden}
+  button{font-family:inherit;cursor:pointer}
+  ::-webkit-scrollbar{display:none} *{scrollbar-width:none}
+  @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+  /* ── Grille des agents ── */
+  #grid-view{height:100%;overflow-y:auto;padding:18px 14px 24px}
+  .top .logo{font-weight:900;font-size:18px}.top .logo i{color:var(--amber);font-style:normal}
+  .top .kicker{font-size:10px;letter-spacing:2px;color:var(--textD);font-weight:700;margin-top:4px}
+  .top h1{font-size:24px;margin-top:10px}
+  .top p{font-size:12px;color:var(--textD);margin:4px 0 16px;line-height:1.45}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{position:relative;background:var(--s2);border:1px solid var(--border);border-radius:16px;padding:14px 12px;text-align:left;color:var(--text);
+    animation:up .35s ease both;overflow:hidden}
+  .card:active{border-color:var(--ac)}
+  .card .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:10px}
+  .card .nm{font-weight:800;font-size:15px}
+  .card .ds{font-size:10px;color:var(--textD);margin-top:3px;line-height:1.35;min-height:27px}
+  .card .cta{display:inline-block;margin-top:9px;font-size:10px;font-weight:800;padding:4px 9px;border-radius:20px}
+  .badge{position:absolute;top:10px;right:10px;font-size:9px;font-weight:800;background:var(--amber);color:#040608;padding:2px 7px;border-radius:10px}
+  .mine{outline:1px solid var(--amber)}
+  .card.wide{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:14px}
+  .card.wide .ic{margin:0;width:50px;height:50px;font-size:26px;flex-shrink:0}
+  .card.wide .t{flex:1;min-width:0}.card.wide .ds{min-height:0}
+  .card .nm{line-height:1.2}
+  .sec{font-size:11px;letter-spacing:1.5px;font-weight:800;color:var(--amber);margin:22px 2px 10px;text-transform:uppercase}
+  .more{width:100%;margin-top:14px;background:transparent;border:1px dashed #2A3D5C;color:var(--text);border-radius:14px;padding:13px;font-weight:800;font-size:14px}
+  .more b{color:var(--amber)}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:12px;background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:10px 12px;color:var(--text);text-align:left;width:100%}
+  .row:active{border-color:var(--ac)}
+  .row .ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .row .t{flex:1;min-width:0}.row .nm{font-weight:700;font-size:13px}.row .ds{font-size:10px;color:var(--textD);margin-top:2px}
+  .row .go{font-size:18px;color:var(--textD)}
+  .pill{font-size:9px;background:var(--amber);color:#040608;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:4px;vertical-align:middle}
+  .search{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:12px;color:var(--text);padding:11px 13px;font-size:14px;font-family:inherit;outline:none;margin-bottom:4px}
+  .search:focus{border-color:var(--amber)}
+  .empty{font-size:12px;color:var(--textD);padding:10px 2px}
+  .warn{background:#1A1200;border:1px solid #4A3300;color:var(--amber);font-size:12px;line-height:1.5;padding:10px 12px;border-radius:12px;margin-bottom:14px}
+
+  /* ── Chat ── */
+  #chat-view{height:100%;display:none;flex-direction:column}
+  .bar{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--border);background:var(--s1)}
+  .bar button{background:var(--s2);border:1px solid var(--border);color:var(--text);border-radius:10px;width:36px;height:36px;font-size:17px;flex-shrink:0}
+  .bar .ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+  .bar .nm{font-weight:800}.bar .ds{font-size:10px;color:var(--textD)}
+  .bar .grow{flex:1;min-width:0}
+  #msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+  .m{max-width:86%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.5;animation:up .2s ease;word-wrap:break-word;white-space:pre-wrap}
+  .m.u{align-self:flex-end;background:var(--amber);color:#040608;border-bottom-right-radius:5px;font-weight:600}
+  .m.a{align-self:flex-start;background:var(--s2);border:1px solid var(--border);border-bottom-left-radius:5px;white-space:normal}
+  .m.a p{margin:0 0 7px}.m.a p:last-child{margin:0}
+  .m.a ul,.m.a ol{margin:4px 0 7px 20px}.m.a li{margin:3px 0}.m.a .sub{margin:2px 0 2px 34px;color:#C9D3E8}.m.a ol li::marker{color:var(--amber);font-weight:800}
+  .m.a strong{color:#fff}
+  .m.e{align-self:center;background:#2A0A10;border:1px solid #5A1A25;color:#FF8899;font-size:12px;max-width:95%;text-align:center}
+  .dots span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--textD);margin:0 2px;animation:blink 1.2s infinite}
+  .dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:0 12px 8px}
+  .chip{white-space:nowrap;background:var(--s2);border:1px solid var(--border);color:var(--textD);font-size:12px;padding:7px 11px;border-radius:20px}
+  .inp{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--s1)}
+  .inp textarea{flex:1;resize:none;background:var(--s2);border:1px solid var(--border);border-radius:14px;color:var(--text);padding:11px 13px;font-size:14px;font-family:inherit;outline:none;max-height:110px}
+  .inp textarea:focus{border-color:var(--amber)}
+  .inp button{width:46px;border:none;border-radius:14px;background:var(--amber);color:#040608;font-size:19px;font-weight:900}
+  .inp button:disabled{opacity:.4}
+</style>
+</head>
+<body>
+
+<div id="grid-view">
+  <div class="top">
+    <div class="logo">ROUT<i>IA</i></div>
+    <div class="kicker">INTELLIGENCE ARTIFICIELLE</div>
+    <h1>Agents IA par métier</h1>
+    <p>Un expert pour chaque métier du transport. Ton métier est en premier.</p>
+  </div>
+  <div id="warn" class="warn" style="display:none"></div>
+  <div class="grid" id="grid"></div>
+  <button class="more" id="more" onclick="toggleAll()"></button>
+  <div id="all" style="display:none">
+    <div class="sec">Tous les métiers</div>
+    <input class="search" id="q" placeholder="🔍  Rechercher un métier (ex : toupie, grumier…)" oninput="renderAll()">
+    <div id="groups"></div>
+  </div>
+</div>
+
+<div id="chat-view">
+  <div class="bar">
+    <button onclick="closeChat()" aria-label="Retour">←</button>
+    <div class="ic" id="c-ic"></div>
+    <div class="grow"><div class="nm" id="c-nm"></div><div class="ds" id="c-ds"></div></div>
+    <button onclick="resetChat()" aria-label="Effacer la conversation">🗑</button>
+  </div>
+  <div id="msgs"></div>
+  <div class="chips" id="chips"></div>
+  <div class="inp">
+    <textarea id="txt" rows="1" placeholder="Pose ta question…" maxlength="2000"></textarea>
+    <button id="send" onclick="send()" aria-label="Envoyer">➤</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="metiers.js"></script>
+<script src="common.js"></script>
+<script src="rse.js"></script>
+<script src="tomtom.js"></script>
+<script src="spots.js"></script>
+<script>
+const PROXY = (window.ROUTIA_CONFIG && window.ROUTIA_CONFIG.AI_PROXY_URL || '').replace(/\/$/, '');
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} },
+};
+
+const AGENTS = [
+  { id:'general', name:'Général', emoji:'🤖', color:'#00DFFF', grad:'linear-gradient(135deg,#003D55,#006A88)', desc:'Réglementation · Droits · Admin', spec:'Général',
+    chips:["Mes droits lors d'un contrôle DREAL ?","Convention collective transport ?","Comment calculer mes heures sup ?"],
+    sys:`Tu es un expert en transport routier professionnel français avec 20 ans d'expérience. Tu maîtrises parfaitement : le Règlement Social Européen (CE 561/2006), la Convention Collective Nationale des Transports Routiers (CCNTR), les droits et obligations des chauffeurs, la procédure lors d'un contrôle DREAL ou gendarmerie, les heures supplémentaires, les litiges prud'homaux, le code de la route poids lourds. Réponds en français, de façon directe et pratique. Utilise des emojis pour structurer. Cite les articles de loi quand pertinent. Tu t'adresses à un chauffeur professionnel sur le terrain — sois concret et actionnable.` },
+  { id:'bache', name:'Bâché', emoji:'🏗️', color:'#FF8800', grad:'linear-gradient(135deg,#552200,#994400)', desc:'Sangles · Bâches · EN 12195', spec:'Bâché',
+    chips:["Nombre de sangles pour 8 tonnes ?","Norme EN 12195 expliquée","Charge débordante : règles ?"],
+    sys:`Tu es expert en transport sous bâche et arrimage de charges. Tu maîtrises : la norme EN 12195-1 (calcul des forces d'arrimage), EN 12195-2 (sangles textiles), le nombre minimum d'arrimages selon le poids (1 sangle par 1 500 daN de force à retenir), les types de sangles (à rochet, à levier, à cliquet), les règles sur les charges débordantes (max 3 m en arrière, 1 m sur les côtés, signalisation obligatoire si > 1 m), les amendes liées au mauvais arrimage. Si l'utilisateur donne le poids de sa charge, calcule le nombre de sangles minimum pour lui. Sois très concret avec des exemples chiffrés.` },
+  { id:'frigo', name:'Frigo', emoji:'❄️', color:'#00DFFF', grad:'linear-gradient(135deg,#002244,#004477)', desc:'ATP · Températures · HACCP', spec:'Frigo',
+    chips:["Temp légale viande fraîche ?","Certificat ATP : comment l'obtenir ?","Panne frigo : que faire immédiatement ?"],
+    sys:`Tu es expert en transport frigorifique. Tu maîtrises : les températures réglementaires par produit (viandes fraîches 0°C à +7°C, viandes hachées 0°C à +2°C, poissons 0°C à +2°C, surgelés -18°C max, produits laitiers 0°C à +8°C, œufs +5°C à +18°C), le certificat ATP (Accord Transport Périssables) et sa procédure d'obtention, les contrôles HACCP, la procédure urgente en cas de panne de groupe froid (documenter température, contacter client, trouver solution de repli), les documents obligatoires. En cas de panne signalée, donne une procédure d'urgence claire et immédiatement actionnable.` },
+  { id:'exceptional', name:'Exceptionnel', emoji:'⚠️', color:'#FFE000', grad:'linear-gradient(135deg,#333300,#666600)', desc:'Convois · Escortes · Autorisations', spec:'Exceptionnel',
+    chips:["Comment obtenir une autorisation TE ?","Dimensions sans escorte ?","Signalisation convoi exceptionnel ?"],
+    sys:`Tu es expert en transport exceptionnel (TE) en France. Tu maîtrises : les 4 catégories de TE et leurs seuils (1ère cat. >25m, >2.55m, >4m, >48t ; 2ème cat. jusqu'à 46m, 5m, 5m, 72t ; 3ème cat. jusqu'à 72m, 7m, 6m, 120t ; 4ème cat. au-delà), la procédure de demande d'autorisation préfectorale via Démarches Simplifiées (délais : 15j pour 1ère cat., 1 mois pour 2ème, 2 mois pour 3ème+), les règles d'escorte par catégorie (motards, pilotes, nombre requis), la signalisation obligatoire (panneaux CONVOI EXCEPTIONNEL, gyrophares orange, feux de gabarit), les restrictions de circulation (week-ends, jours fériés, été juillet-août). Guide les conducteurs étape par étape.` },
+  { id:'adr', name:'ADR', emoji:'☢️', color:'#FF3355', grad:'linear-gradient(135deg,#440011,#880022)', desc:'Matières dangereuses · Classes', spec:'ADR',
+    chips:["Quelles classes ADR existent ?","Documents obligatoires ADR ?","Restrictions tunnels ADR ?"],
+    sys:`Tu es expert en transport de matières dangereuses ADR. Tu maîtrises : les 9 classes de danger (1 Explosifs, 2 Gaz, 3 Liquides inflammables, 4 Solides inflammables, 5 Comburants/Peroxydes, 6 Toxiques/Infectieux, 7 Radioactifs, 8 Corrosifs, 9 Divers), les documents obligatoires (déclaration du chargeur, instructions écrites de sécurité en cabine, description TMD dans le document de transport), les plaques orange réfléchissantes et étiquettes de danger, les équipements obligatoires (extincteurs 2 kg + 6 kg, EPI : gants, lunettes, combinaison, masque, bottes, lampe de poche, cales de roue, signaux d'avertissement), les catégories de tunnel A à E et leurs restrictions, les quantités exemptées (1000 points LQ), la durée de validité du certificat ADR conducteur (5 ans). Sois très précis — une erreur ADR peut être grave.` },
+  { id:'animaux', name:'Animaux', emoji:'🐄', color:'#00E87A', grad:'linear-gradient(135deg,#002211,#005533)', desc:'CE 1/2005 · Bien-être · Sanitaire', spec:'Animaux',
+    chips:["Durée max transport bovins ?","Documents sanitaires requis ?","Espace minimum par tête ?"],
+    sys:`Tu es expert en transport d'animaux vivants. Tu maîtrises le règlement CE 1/2005 sur la protection des animaux pendant le transport. Durées max : bovins adultes 29h (pause 1h eau après 14h), veaux <6 mois 19h, porcs 24h, ovins/caprins 29h, équidés 24h, volailles 12h. Densités : bovins 0.75-1.6 m²/tête, porcs 0.42-0.65 m², ovins 0.20-0.35 m². Documents obligatoires : certificat sanitaire, carnet de route (si >8h), autorisation du transporteur. Agréments requis : certificat de compétence du conducteur, agrément du véhicule (véhicule autorisé long transport si >8h). Donne des réponses très concrètes et pratiques.` },
+  { id:'citerne', name:'Citerne', emoji:'🛢️', color:'#FF6699', grad:'linear-gradient(135deg,#330022,#660044)', desc:'Alimentaire · Carburant · GNL', spec:'Citerne',
+    chips:["Certificat citerne alimentaire requis ?","Nettoyage citerne : procédure ?","Effet de vague : comment le gérer ?"],
+    sys:`Tu es expert en transport en citerne. Tu maîtrises : les différents types (alimentaires, carburants, chimiques, GNL/GNC, gaz), les certificats requis (agrément SQAS pour alimentaires, certificat de décontamination, fiche produit MSDS), les procédures de nettoyage (rinçage, lavage vapeur, inspection, validation), l'effet de vague et comment l'anticiper (remplissage > 80% ou < 20%, conduite souple, freinage progressif), le transport de GNL (station avitaillement, procédure de soutirage, EPI cryogéniques), les règles ADR spécifiques aux citernes. Aide les conducteurs citernistes avec des conseils très pratiques.` },
+  { id:'plateau', name:'Plateau', emoji:'🔩', color:'#AA55FF', grad:'linear-gradient(135deg,#220055,#550088)', desc:'Charges lourdes · Cales · Forces', spec:'Plateau',
+    chips:["Force de retenue pour 20 tonnes ?","Cales obligatoires : quand ?","Transport hors gabarit sans TE ?"],
+    sys:`Tu es expert en transport sur plateau. Tu maîtrises : le calcul des forces de retenue selon EN 12195-1 (vers l'avant = 0.8 × poids × 9.81 N, vers l'arrière = 0.5 × poids × 9.81 N, latéralement = 0.5 × poids × 9.81 N), les cales obligatoires (toute charge pouvant rouler ou glisser, minimum 2 cales fixées au plancher), le transport de machines et matériaux (points d'accrochage, centre de gravité, surplomb), les dérogations hors gabarit sans transport exceptionnel (tolérance 5% sur longueur totale, balisage obligatoire si débord > 1 m), les types de plateau (plat, surbaissé, extensible, porte-char). Si l'utilisateur donne le poids, calcule les forces nécessaires et le nombre de sangles. Donne des exemples chiffrés.` },
+  { id:'international', name:'International', emoji:'🌍', color:'#00DFFF', grad:'linear-gradient(135deg,#002255,#004488)', desc:'CMR · Cabotage · AETR', spec:'International', premium:true,
+    chips:["Règles de cabotage en Europe ?","CMR : quelles obligations ?","AETR vs RSE : différences ?"],
+    sys:`Tu es expert en transport international routier. Tu maîtrises : la Convention CMR (contrat de transport international, responsabilité du transporteur 8.33 DTS/kg, délai réclamation 7 jours pour dommages apparents), les règles de cabotage européen (3 opérations max en 7 jours dans le même pays après chargement international, délai de carence 4 jours entre 2 périodes de cabotage depuis 2022), la Convention AETR pour les pays hors UE, les documents douaniers (T1/T2, Carnet ATA, EUR1), le formulaire A1 pour le détachement de travailleurs, les taxes de transit (vignette Suisse, péage Autriche, Eurovignette), les restrictions pays par pays (Italie weekend, Espagne fêtes...). Aide les chauffeurs internationaux avec précision.` },
+];
+
+const COMMON = ` Règles communes : ne cite que des applications, sites ou organismes dont tu es certain qu'ils existent ; quand le contexte fournit des lieux réels (parkings, relais, emplacements signalés par des chauffeurs), appuie-toi dessus en priorité et précise leur source. Pour signaler un nouvel emplacement, le chauffeur utilise le bouton ＋ de la carte ROUTIA. Réponds toujours en français, de façon concise (10 à 15 lignes maximum sauf si on te demande plus de détail). Si une information réglementaire a pu évoluer récemment, précise-le et invite à vérifier auprès d'une source officielle. Ne remplace jamais un avis médical, juridique ou les instructions des secours en cas d'urgence : en cas de danger immédiat, rappelle d'appeler le 112.`;
+
+const user = store.get('routia_user') || {};
+const myAgent = agentForMetier(user.spec);
+let agent = null, history = [], busy = false;
+
+/* ── Métiers (mêmes que l'inscription) : nom court, emoji, description ── */
+const META = {
+  'Transport sous bâche / Tautliner':['Bâché / Tautliner','🏗️','Sangles · Bâches · EN 12195'],
+  'Transport en fourgon / caisse PL':['Fourgon / Caisse PL','📦','Arrimage · Livraisons · RSE'],
+  'Caisse mobile / Mega-trailer':['Caisse mobile / Mega','🚛','Caisses · Volumes · Arrimage'],
+  'Messagerie':['Messagerie','📮','Tournées · Colis · Horaires'],
+  'Livraison urbaine / Dernier kilomètre':['Livraison urbaine','🏙️','ZFE · Dernier km · Créneaux'],
+  'Transport VL (véhicule léger, utilitaire ≤ 3,5 t)':['Transport VL ≤ 3,5 t','🚐','Utilitaire · Permis B · Règles'],
+  'Déménagement':['Déménagement','🛋️','Mobilier · Monte-meuble · Assurance'],
+  'Transport de conteneurs (porte-conteneurs)':['Porte-conteneurs','🚢','Twist-locks · Ports · VGM'],
+  'Transport frigorifique (frais / surgelé)':['Frigorifique','❄️','ATP · Températures · HACCP'],
+  'Citerne alimentaire':['Citerne alimentaire','🥛','Lavage · Agréments · Hygiène'],
+  'Citerne hydrocarbures / carburants':['Citerne hydrocarbures','⛽','Carburants · ADR · Dépotage'],
+  'Citerne chimique':['Citerne chimique','🧪','Produits · Nettoyage · ADR'],
+  'Citerne pulvérulent (vrac sec)':['Citerne pulvérulent','🌾','Vrac sec · Soufflage · Pression'],
+  'Citerne gaz / GNL':['Citerne gaz / GNL','🔥','Gaz · Cryogénie · Sécurité'],
+  'Benne (TP, vrac, céréalier)':['Benne','🪨','TP · Vrac · Céréales · Bâchage'],
+  'Fond mouvant':['Fond mouvant','🔄','Vrac · Déchargement · Bâche'],
+  'Ampliroll / Polybenne':['Ampliroll / Polybenne','♻️','Bennes · Déchets · Hayon'],
+  'Toupie béton (malaxeur)':['Toupie béton','🌀','Malaxeur · Chantiers · Délais'],
+  'Transport de matières dangereuses (ADR)':['ADR','☢️','Matières dangereuses · Classes'],
+  'Porte-char / Porte-engins':['Porte-char / Engins','🚜','Engins · Arrimage · Gabarit'],
+  'Convoi exceptionnel':['Convoi exceptionnel','⚠️','Convois · Escortes · Autorisations'],
+  'Plateau / Charges lourdes':['Plateau / Charges lourdes','🔩','Charges lourdes · Cales · Forces'],
+  'Plateau grue (camion-grue)':['Plateau grue','🏗','Grue · Levage · CACES'],
+  'Porte-voitures':['Porte-voitures','🚗','Chargement · Sangles · Hauteur'],
+  'Grumier (transport de bois)':['Grumier','🌲','Bois · Chaînes · Forêt'],
+  "Transport d'animaux vivants (bétaillère)":['Animaux vivants','🐄','CE 1/2005 · Bien-être · Sanitaire'],
+  'Transport international':['International','🌍','CMR · Cabotage · AETR'],
+  'Dépannage / Remorquage PL':['Dépannage PL','🛠️','Remorquage · Sécurité · Balisage'],
+  'Autre spécialité':['Autre spécialité','🤖','Réglementation · Droits · Admin'],
+};
+const MAIN = ['Transport frigorifique (frais / surgelé)','Transport sous bâche / Tautliner','Citerne hydrocarbures / carburants','Benne (TP, vrac, céréalier)','Transport de matières dangereuses (ADR)','Porte-char / Porte-engins','Plateau / Charges lourdes','Messagerie'];
+const JOBS = [];
+METIERS.forEach(g => g.items.forEach(([label, ag]) => {
+  const m = META[label] || [label, '🤖', ''];
+  JOBS.push({ key: 'm' + JOBS.length, label, group: g.g, agentId: ag, name: m[0], emoji: m[1], desc: m[2] });
+}));
+/* Métier du chauffeur (y compris anciens profils « Frigo », « ADR »…) */
+const mineJob = JOBS.find(j => j.label === user.spec) || (user.spec && myAgent !== 'general' ? JOBS.find(j => j.agentId === myAgent) : null);
+let mainJobs = MAIN.map(l => JOBS.find(j => j.label === l));
+if (mineJob) mainJobs = [mineJob, ...mainJobs.filter(j => j !== mineJob)].slice(0, 8);
+const restJobs = JOBS.filter(j => !mainJobs.includes(j));
+
+function jobChat(key){
+  if (key === 'general') return AGENTS[0];
+  const j = JOBS.find(x => x.key === key), base = AGENTS.find(a => a.id === j.agentId) || AGENTS[0];
+  return Object.assign({}, base, { key, name: j.name, emoji: j.emoji, desc: j.desc,
+    sys: base.sys + ` Le chauffeur exerce précisément le métier suivant : ${j.label}. Adapte toutes tes réponses à ce métier (matériel, réglementation, situations concrètes du quotidien).` });
+}
+
+function renderGrid(){
+  if (!PROXY) {
+    $('warn').style.display = 'block';
+    $('warn').textContent = '⚙️ Les agents IA sont en cours de configuration. Ils seront disponibles très bientôt.';
+  }
+  const g = AGENTS[0];
+  const wide = `
+    <button class="card wide" style="--ac:${g.color}" onclick="openChat('general')">
+      <div class="ic" style="background:${g.grad};box-shadow:0 4px 16px ${g.color}30">${g.emoji}</div>
+      <div class="t"><div class="nm" style="color:${g.color}">Général — tous métiers</div>
+      <div class="ds">Réglementation · Droits · Admin · RSE · Contrôles</div></div>
+      <span class="cta" style="background:${g.color}20;color:${g.color};border:1px solid ${g.color}40;margin:0">Consulter →</span>
+    </button>`;
+  $('grid').innerHTML = wide + mainJobs.map((j, i) => {
+    const a = AGENTS.find(x => x.id === j.agentId), mine = j === mineJob;
+    return `
+    <button class="card${mine ? ' mine' : ''}" style="--ac:${a.color};animation-delay:${(i+1)*40}ms" onclick="openChat('${j.key}')">
+      ${a.premium ? '<span class="badge">PREMIUM</span>' : (mine ? '<span class="badge">TOI</span>' : '')}
+      <div class="ic" style="background:${a.grad};box-shadow:0 4px 16px ${a.color}30">${j.emoji}</div>
+      <div class="nm" style="color:${a.color}">${j.name}</div>
+      <div class="ds">${j.desc}</div>
+      <span class="cta" style="background:${a.color}20;color:${a.color};border:1px solid ${a.color}40">Consulter →</span>
+    </button>`; }).join('');
+  $('more').innerHTML = `Voir les <b>${restJobs.length}</b> autres métiers ↓`;
+}
+function renderAll(){
+  const q = ($('q').value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const list = restJobs.filter(j => !q || norm(j.name + ' ' + j.label + ' ' + j.desc).includes(q));
+  const groups = [...new Set(list.map(j => j.group))];
+  $('groups').innerHTML = groups.length ? groups.map(gr => `<div class="sec">${gr}</div><div class="list">` + list.filter(j => j.group === gr).map(j => {
+    const a = AGENTS.find(x => x.id === j.agentId);
+    return `<button class="row" style="--ac:${a.color}" onclick="openChat('${j.key}')"><div class="ic" style="background:${a.grad}">${j.emoji}</div>
+      <div class="t"><div class="nm" style="color:${a.color}">${j.name}${a.premium ? '<span class="pill">PREMIUM</span>' : ''}</div><div class="ds">${j.desc}</div></div><span class="go">›</span></button>`;
+  }).join('') + '</div>').join('') : '<div class="empty">Aucun métier trouvé. Essaie l\'agent Général en haut de la page.</div>';
+}
+function toggleAll(){
+  const open = $('all').style.display === 'none';
+  $('all').style.display = open ? 'block' : 'none';
+  if (open) { renderAll(); $('more').innerHTML = 'Masquer les autres métiers ↑'; setTimeout(() => $('all').scrollIntoView({ behavior:'smooth', block:'start' }), 50); }
+  else renderGrid();
+}
+
+/* ── Rendu Markdown minimal et sûr ── */
+function esc(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function md(t){
+  const lines = esc(t).split('\n'); let html = '', list = '';
+  const close = () => { if (list) { html += `</${list}>`; list = ''; } };
+  for (let l of lines) {
+    l = l.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/^#{1,4}\s*(.+)$/, '<strong>$1</strong>');
+    const ol = l.match(/^\s*\d+[.)]\s+(.*)$/), ul = l.match(/^\s*[-*•]\s+(.*)$/);
+    const sub = /^\s{2,}/.test(l);
+    if (ol || ul) {
+      const kind = ol ? 'ol' : 'ul';
+      if (sub && list) { html += `<div class="sub">• ${(ol || ul)[1]}</div>`; continue; }
+      if (list !== kind) { close(); html += `<${kind}>`; list = kind; }
+      html += `<li>${(ol || ul)[1]}</li>`; continue;
+    }
+    close();
+    if (l.trim()) html += `<p>${l}</p>`;
+  }
+  close();
+  return html;
+}
+
+function bubble(cls, content, isHtml){
+  const d = document.createElement('div'); d.className = 'm ' + cls;
+  if (isHtml) d.innerHTML = content; else d.textContent = content;
+  $('msgs').appendChild(d); $('msgs').scrollTop = $('msgs').scrollHeight; return d;
+}
+
+/* ── Chat ── */
+function openChat(id){
+  agent = jobChat(id); agent.key = id;
+  $('c-ic').style.background = agent.grad; $('c-ic').textContent = agent.emoji;
+  $('c-nm').textContent = agent.name; $('c-nm').style.color = agent.color; $('c-ds').textContent = agent.desc;
+  history = (store.get('routia_chat_' + id) || []).slice(-20);
+  $('msgs').innerHTML = '';
+  if (agent.premium && !store.get('routia_premium')) {
+    bubble('a', md(`🌍 **L'agent International fait partie de ROUTIA Premium** (4,99 €/mois).\n\nL'abonnement ouvre très bientôt. En attendant, l'agent **Général** répond aussi aux questions sur le RSE et le transport en Europe.`), true);
+    $('chips').innerHTML = ''; $('txt').disabled = true; $('send').disabled = true;
+  } else {
+    $('txt').disabled = false; $('send').disabled = false;
+    if (!history.length) bubble('a', md(`${agent.emoji} Salut${user.name ? ' **' + user.name + '**' : ''} ! Je suis l'expert **${agent.key === 'general' ? 'Général' : agent.name}**. Pose-moi ta question.`), true);
+    history.forEach(m => bubble(m.role === 'user' ? 'u' : 'a', m.role === 'user' ? m.content : md(m.content), m.role !== 'user'));
+    $('chips').innerHTML = agent.chips.map(c => `<button class="chip">${esc(c)}</button>`).join('');
+    $('chips').querySelectorAll('.chip').forEach((b, i) => b.onclick = () => { $('txt').value = agent.chips[i]; send(); });
+  }
+  $('grid-view').style.display = 'none'; $('chat-view').style.display = 'flex';
+}
+function closeChat(){ $('chat-view').style.display = 'none'; $('grid-view').style.display = 'block'; agent = null; }
+function resetChat(){ if (!agent) return; history = []; store.set('routia_chat_' + agent.key, []); openChat(agent.key); }
+
+/* ── Contexte propre à chaque chauffeur : profil, ville actuelle, temps de conduite, mission ──
+   Seule la ville est envoyée (jamais la position GPS exacte). */
+let cityCache = null;
+async function currentCity(){
+  if (cityCache && Date.now() - cityCache.t < 10 * 60000) return cityCache.name;
+  try {
+    const pos = await R.position(8000);
+    const key = window.ROUTIA_CONFIG && window.ROUTIA_CONFIG.TOMTOM_KEY;
+    if (!pos) return '';
+    if (pos.src === 'city') return pos.name;
+    if (!key) return '';
+    const d = await fetch(`https://api.tomtom.com/search/2/reverseGeocode/${pos.lat.toFixed(3)},${pos.lng.toFixed(3)}.json?key=${key}&language=fr-FR`).then(r => r.json());
+    const a = d.addresses && d.addresses[0] && d.addresses[0].address;
+    const name = a ? [a.municipality, a.countrySecondarySubdivision, a.countrySubdivisionName, a.country].filter(Boolean).join(', ') : '';
+    cityCache = { name, t: Date.now() };
+    return name;
+  } catch { return ''; }
+}
+function hm(s){ return Math.floor(s / 3600) + 'h' + String(Math.floor(s % 3600 / 60)).padStart(2, '0'); }
+async function driverContext(){
+  const parts = [`prénom ${user.name || 'inconnu'}`, `métier ${user.spec || 'non précisé'}`];
+  if (user.region) parts.push(`région de rattachement ${user.region}`);
+  const city = await currentCity();
+  if (city) parts.push(`se trouve actuellement vers ${city}`);
+  /* Lieux PL réels autour du chauffeur (TomTom), pour des réponses concrètes */
+  try {
+    const pos = await R.position(6000);
+    if (pos && RoutiaTT.hasKey()) {
+      const [park, stops] = await Promise.all([
+        RoutiaTT.nearby('truckParking', pos.lat, pos.lng, 40, 5).catch(() => []),
+        RoutiaTT.nearby('truckStop', pos.lat, pos.lng, 40, 5).catch(() => []),
+      ]);
+      const seen = new Set();
+      const list = [...park, ...stops].filter(p => !seen.has(p.name) && seen.add(p.name)).sort((x, y) => x.km - y.km).slice(0, 6);
+      if (list.length) parts.push(`parkings PL et relais routiers réels les plus proches (données TomTom) : ${list.map(p => `${p.name} (${RoutiaTT.fmtKm(p.km)}${p.city ? ', ' + p.city : ''})`).join(', ')}`);
+    }
+    if (pos) {
+      const [com, osm] = await Promise.all([RoutiaSpots.near(pos.lat, pos.lng, 40).catch(() => []), Promise.race([RoutiaSpots.osm(pos.lat, pos.lng, 20).catch(() => []), new Promise(r => setTimeout(() => r([]), 5000))])]);
+      const c = com.slice(0, 6).map(s => `${s.t.label} « ${s.name} » à ${RoutiaTT.fmtKm(s.km)}${s.places ? ', ' + s.places + ' places' : ''}${s.note ? ' (' + s.note + ')' : ''}, confirmé ${s.up} fois`);
+      if (c.length) parts.push(`emplacements signalés par d'autres chauffeurs ROUTIA : ${c.join(' ; ')}`);
+      const o = osm.filter(s => s.type === 'bordroute' || s.type === 'parking').slice(0, 4).map(s => `${s.name} à ${RoutiaTT.fmtKm(s.km)}${s.note ? ' (' + s.note + ')' : ''}`);
+      if (o.length) parts.push(`délaissés et parkings PL recensés sur OpenStreetMap : ${o.join(' ; ')}`);
+    }
+  } catch {}
+  try {
+    if (window.RSE) {
+      const s = RSE.state(), T = RSE.totals(s);
+      if (T.daily > 0 || s.running) parts.push(`activité en cours : ${RSE.MODES[s.mode].name.toLowerCase()}${s.running ? '' : ' (chrono arrêté)'}, conduite continue ${hm(T.continuous)} sur 4h30, conduite du jour ${hm(T.daily)} sur 9h, semaine ${hm(T.weekly)} sur 56h`);
+    }
+  } catch {}
+  const m = store.get('routia_mission');
+  if (m && (m.from || m.to)) parts.push(`mission du jour : chargement ${m.from || '?'}${m.fromTime ? ' à ' + m.fromTime : ''}, livraison ${m.to || '?'}${m.toTime ? ' à ' + m.toTime : ''}${m.goods ? ', marchandise ' + m.goods : ''}${m.weight ? ', ' + m.weight + ' t' : ''}`);
+  const d = new Date();
+  parts.push(`nous sommes le ${d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' })}, il est ${String(d.getHours()).padStart(2,'0')}h${String(d.getMinutes()).padStart(2,'0')}`);
+  return `\n\nContexte du chauffeur (utilise-le seulement s'il aide à répondre) : ${parts.join(' ; ')}.`;
+}
+
+async function send(){
+  const q = $('txt').value.trim();
+  if (!q || busy || !agent) return;
+  if (!PROXY) { bubble('e', 'Les agents IA ne sont pas encore configurés. Réessaie un peu plus tard.'); return; }
+  busy = true; $('send').disabled = true; $('txt').value = ''; $('chips').innerHTML = '';
+  bubble('u', q);
+  history.push({role:'user', content:q});
+  const wait = bubble('a', '<span class="dots"><span></span><span></span><span></span></span>', true);
+  const ctx = await driverContext();
+  try {
+    const r = await fetch(PROXY, {
+      method:'POST', headers:Object.assign({'Content-Type':'application/json'}, (function(){ try{ const t = JSON.parse(localStorage.getItem('routia_token')); return t ? {Authorization:'Bearer '+t} : {}; }catch(e){ return {}; } })()),
+      body: JSON.stringify({ system: agent.sys + COMMON + ctx, messages: history.slice(-12) }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ('Erreur ' + r.status));
+    const text = data.text || '';
+    wait.innerHTML = md(text);
+    history.push({role:'assistant', content:text});
+    store.set('routia_chat_' + agent.key, history.slice(-20));
+  } catch (e) {
+    wait.remove(); history.pop();
+    bubble('e', navigator.onLine ? `Impossible de joindre l'assistant (${e.message}). Réessaie dans un instant.` : 'Pas de réseau. Réessaie quand tu as du signal.');
+  } finally {
+    busy = false; $('send').disabled = false; $('msgs').scrollTop = $('msgs').scrollHeight;
+  }
+}
+
+$('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+$('txt').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 110) + 'px'; });
+
+renderGrid();
+</script>
+<script src="legal.js" data-src="https://www.legifrance.gouv.fr" data-label="Légifrance" data-into="#grid-view"></script>
+</body>
+</html>

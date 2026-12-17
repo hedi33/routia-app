@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.hedirabhi.routia",
+      "sha256_cert_fingerprints": [
+        "C4:86:8D:BA:45:FD:F6:78:E8:16:23:9F:14:67:29:6D:77:93:63:1D:A9:7E:82:46:D1:EC:21:5A:3C:26:5D:CD"
+      ]
+    }
+  }
+]

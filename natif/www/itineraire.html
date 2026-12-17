@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040608">
+<title>Itinéraire PL — ROUTIA</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<style>
+  :root{
+    --bg:#040608; --card:#0b0f14; --card2:#10151c; --line:#1a212a; --txt:#f3f5f7; --mut:#7f8a96;
+    --amb:#FFAA00; --amb-soft:rgba(255,170,0,.10); --amb-line:rgba(255,170,0,.35); --red:#ff6b5f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+  button{font-family:inherit}
+
+  /* En-tête */
+  .top{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 70%,transparent);padding:14px 16px 18px;display:flex;align-items:center;gap:12px}
+  .back{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;display:grid;place-items:center;cursor:pointer}
+  .top h1{font-size:17px;font-weight:800;letter-spacing:.5px}
+  .top h1 span{color:var(--amb)}
+  .top p{font-size:12px;color:var(--mut);margin-top:2px}
+
+  .wrap{padding:0 14px;display:flex;flex-direction:column;gap:14px}
+  .sec-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut);margin:4px 2px 8px}
+  .sec-title i{font-style:normal;width:20px;height:20px;border-radius:50%;background:var(--amb);color:#000;display:grid;place-items:center;font-size:11px;font-weight:900}
+
+  /* Trajet */
+  .route-box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 12px;position:relative}
+  .route-line{position:absolute;left:25px;top:34px;bottom:34px;border-left:2px dashed var(--amb-line)}
+  .place{display:flex;align-items:center;gap:12px;padding:8px 0;position:relative}
+  .place + .place{border-top:1px solid var(--line)}
+  .pin{width:28px;flex:none;display:grid;place-items:center;z-index:1}
+  .pin b{width:12px;height:12px;border-radius:50%;background:var(--bg);border:3px solid #fff}
+  .pin.to b{border-color:var(--amb);background:var(--amb)}
+  .place input{flex:1;min-width:0;background:transparent;border:none;color:var(--txt);font-size:15px;padding:10px 0;outline:none}
+  .place input::placeholder{color:#56606b}
+  .gps{flex:none;background:var(--amb-soft);border:1px solid var(--amb-line);color:var(--amb);border-radius:10px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer}
+  .sugg{position:absolute;left:30px;right:0;top:100%;z-index:50;background:var(--card2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:none;box-shadow:0 12px 30px rgba(0,0,0,.6)}
+  .sugg div{padding:11px 12px;font-size:14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .sugg div:last-child{border-bottom:none}
+  .sugg div small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+  .sugg div:active{background:var(--amb-soft)}
+
+  /* Véhicules */
+  .vehicles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .veh{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 6px 10px;text-align:center;cursor:pointer;transition:.15s;color:var(--txt)}
+  .veh svg{width:100%;height:34px;margin-bottom:6px}
+  .veh svg *{stroke:var(--mut);transition:.15s}
+  .veh b{display:block;font-size:14px}
+  .veh small{color:var(--mut);font-size:11px}
+  .veh.on{border-color:var(--amb);background:var(--amb-soft)}
+  .veh.on svg *{stroke:var(--amb)}
+  .dims{margin-top:8px;display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut);cursor:pointer}
+  .dims span b{color:var(--txt);font-weight:600}
+  .dims em{font-style:normal;color:var(--amb);font-weight:700;font-size:12px}
+  .dim-edit{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+  .dim-edit.open{display:grid}
+  .dim-edit label{font-size:11px;color:var(--mut)}
+  .dim-edit input{width:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font-size:15px;outline:none}
+  .dim-edit input:focus{border-color:var(--amb)}
+
+  /* Options */
+  .opt{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .opt-row{display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer}
+  .opt-row + .opt-row,.opt-row + .opt-more,.opt-more + .opt-row{border-top:1px solid var(--line)}
+  .opt-ico{width:34px;height:34px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-size:17px;flex:none}
+  .opt-txt{flex:1}
+  .opt-txt b{display:block;font-size:14px;font-weight:600}
+  .opt-txt small{color:var(--mut);font-size:12px}
+  .sw{width:46px;height:28px;border-radius:20px;background:#222a33;position:relative;flex:none;transition:.2s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+  .on > .sw{background:var(--amb)}
+  .on > .sw::after{left:21px;background:#000}
+  .opt-more{display:none;padding:4px 14px 14px 60px}
+  .opt-more.open{display:block}
+  .opt-more p{font-size:12px;color:var(--mut);margin:10px 0 6px}
+  .pills{display:flex;flex-wrap:wrap;gap:6px}
+  .pill{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:20px;padding:8px 12px;font-size:13px;cursor:pointer}
+  .pill.on{background:var(--amb);border-color:var(--amb);color:#000;font-weight:700}
+
+  /* Bouton principal */
+  .cta{width:100%;border:none;border-radius:16px;padding:17px;background:var(--amb);color:#000;font-size:16px;font-weight:900;letter-spacing:.4px;cursor:pointer;box-shadow:0 8px 24px rgba(255,170,0,.25);display:flex;align-items:center;justify-content:center;gap:10px}
+  .cta:disabled{opacity:.6}
+  .spin{width:18px;height:18px;border:3px solid rgba(0,0,0,.25);border-top-color:#000;border-radius:50%;animation:r .8s linear infinite;display:none}
+  .cta.load .spin{display:block}
+  @keyframes r{to{transform:rotate(360deg)}}
+  .err{display:none;color:var(--red);font-size:13px;text-align:center}
+
+  /* Résultat */
+  #result{display:none;flex-direction:column;gap:12px}
+  #map{height:280px;border-radius:18px;border:1px solid var(--line);overflow:hidden}
+  .leaflet-container{background:#0b0f14}
+  #map .leaflet-tile-pane{filter:brightness(.72) contrast(1.1) saturate(.75)}
+  .summary{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+  .big{display:flex;align-items:baseline;gap:10px}
+  .big b{font-size:32px;font-weight:900;color:var(--amb)}
+  .big span{font-size:16px;color:var(--txt);font-weight:600}
+  .meta{display:flex;gap:16px;margin-top:6px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+  .meta b{color:var(--txt);font-weight:600}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .tag{font-size:12px;border-radius:8px;padding:5px 9px;background:var(--card2);color:var(--mut);border:1px solid var(--line)}
+  .tag.w{color:#ffc2bc;border-color:rgba(255,107,95,.4);background:rgba(255,107,95,.08)}
+  .tag.a{color:var(--amb);border-color:var(--amb-line);background:var(--amb-soft)}
+  .launch{background:var(--card);border:1px solid var(--amb-line);border-radius:18px;padding:16px}
+  .launch h3{font-size:15px;margin-bottom:4px}
+  .launch p{font-size:12px;color:var(--mut);margin-bottom:12px;line-height:1.4}
+  .apps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .app{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px 8px;font-size:13px;font-weight:700}
+  .app .ai{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:var(--amb);color:#000}
+  .app.alt .ai{background:#1e2630;color:var(--amb)}
+  details.steps{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  details.steps summary{font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+  details.steps summary::after{content:" ▾";color:var(--amb)}
+  details.steps ol{margin-top:10px;padding-left:20px}
+  details.steps li{font-size:13px;padding:7px 0;border-bottom:1px solid var(--line)}
+  details.steps li small{color:var(--mut)}
+  .note{text-align:center;font-size:11px;color:#4f5964;line-height:1.5;padding:4px 10px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <button class="back" onclick="retour()" aria-label="Retour">‹</button>
+  <div>
+    <h1>ITINÉRAIRE <span>POIDS LOURD</span></h1>
+    <p>Calcule ton trajet, puis lance ton GPS</p>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- 1. TRAJET -->
+  <div>
+    <div class="sec-title"><i>1</i> Trajet</div>
+    <div class="route-box">
+      <div class="route-line"></div>
+      <div class="place">
+        <div class="pin"><b></b></div>
+        <input id="from" placeholder="Départ" autocomplete="off">
+        <button class="gps" id="btnGps" type="button">📍 Ma position</button>
+        <div class="sugg" id="sugg-from"></div>
+      </div>
+      <div class="place">
+        <div class="pin to"><b></b></div>
+        <input id="to" placeholder="Destination (adresse, entreprise…)" autocomplete="off">
+        <div class="sugg" id="sugg-to"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. VÉHICULE -->
+  <div>
+    <div class="sec-title"><i>2</i> Véhicule</div>
+    <div class="vehicles" id="vehicles">
+      <div class="veh" data-v="semi">
+        <svg viewBox="0 0 120 40" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="6" width="74" height="22" rx="2"/><path d="M82 28V12h16l10 9v7z"/><path d="M88 13v7h14"/>
+          <circle cx="18" cy="32" r="4"/><circle cx="30" cy="32" r="4"/><circle cx="64" cy="32" r="4"/><circle cx="96" cy="32" r="4"/>
+        </svg>
+        <b>Semi</b><small>44 t</small>
+      </div>
+      <div class="veh" data-v="porteur">
+        <svg viewBox="0 0 120 40" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="18" y="6" width="58" height="22" rx="2"/><path d="M80 28V12h16l10 9v7z"/><path d="M86 13v7h14"/>
+          <circle cx="34" cy="32" r="4"/><circle cx="94" cy="32" r="4"/>
+        </svg>
+        <b>Porteur</b><small>19 t</small>
+      </div>
+      <div class="veh" data-v="vul">
+        <svg viewBox="0 0 120 40" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M26 28V10h48l16 10v8z"/><path d="M74 11v9h14"/>
+          <circle cx="40" cy="32" r="4"/><circle cx="80" cy="32" r="4"/>
+        </svg>
+        <b>3,5 t</b><small>Utilitaire</small>
+      </div>
+    </div>
+    <div class="dims" id="dimsBar">
+      <span id="dimsTxt"></span><em>Modifier</em>
+    </div>
+    <div class="dim-edit" id="dimEdit">
+      <div><label>Hauteur (m)</label><input id="h" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label>Largeur (m)</label><input id="w" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label>Longueur (m)</label><input id="l" type="number" step="0.1" inputmode="decimal"></div>
+      <div><label>Poids total (t)</label><input id="t" type="number" step="0.5" inputmode="decimal"></div>
+      <div><label>Poids / essieu (t)</label><input id="ax" type="number" step="0.5" inputmode="decimal"></div>
+      <div><label>Essieux</label><input id="nax" type="number" step="1" inputmode="numeric"></div>
+    </div>
+  </div>
+
+  <!-- 3. OPTIONS -->
+  <div>
+    <div class="sec-title"><i>3</i> Options</div>
+    <div class="opt">
+      <div class="opt-row" id="optAdr">
+        <div class="opt-ico">☢️</div>
+        <div class="opt-txt"><b>Matières dangereuses</b><small>Transport ADR</small></div>
+        <div class="sw"></div>
+      </div>
+      <div class="opt-more" id="adrMore">
+        <p>Type de marchandise</p>
+        <div class="pills" data-group="load">
+          <div class="pill on" data-val="otherHazmatGeneral">Général</div>
+          <div class="pill" data-val="otherHazmatExplosive">Explosifs</div>
+          <div class="pill" data-val="otherHazmatHarmfulToWater">Polluant pour l'eau</div>
+        </div>
+        <p>Restriction tunnels (code tunnel)</p>
+        <div class="pills" data-group="tunnel">
+          <div class="pill on" data-val="">Je ne sais pas</div>
+          <div class="pill" data-val="B">B</div>
+          <div class="pill" data-val="C">C</div>
+          <div class="pill" data-val="D">D</div>
+          <div class="pill" data-val="E">E</div>
+        </div>
+      </div>
+      <div class="opt-row" id="optToll">
+        <div class="opt-ico">💶</div>
+        <div class="opt-txt"><b>Éviter les péages</b><small>Peut rallonger le trajet</small></div>
+        <div class="sw"></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="cta" id="go"><span class="spin"></span><span id="goTxt">CALCULER L'ITINÉRAIRE</span></button>
+  <div class="err" id="err"></div>
+
+  <!-- RÉSULTAT -->
+  <div id="result">
+    <div id="map"></div>
+    <div class="summary">
+      <div class="big"><b id="rTime">–</b><span id="rDist">–</span></div>
+      <div class="meta">
+        <div>Arrivée <b id="rEta">–</b></div>
+        <div>Trafic <b id="rTraffic">–</b></div>
+      </div>
+      <div class="tags" id="tags"></div>
+    </div>
+
+    <div class="launch">
+      <h3>Lancer la navigation</h3>
+      <p>La destination est envoyée à ton app GPS. Pense à y régler les dimensions de ton camion.</p>
+      <div class="apps">
+        <a class="app" id="navSygic" target="_blank" rel="noopener"><span class="ai">🚛</span>Sygic Truck</a>
+        <a class="app alt" id="navOther"><span class="ai">🧭</span>Autre app GPS</a>
+      </div>
+    </div>
+
+    <details class="steps">
+      <summary>Détail du trajet (<span id="nSteps">0</span> étapes)</summary>
+      <ol id="steps"></ol>
+    </details>
+  </div>
+
+  <p class="note">Itinéraire indicatif selon les infos saisies. La signalisation sur place reste prioritaire.</p>
+</div>
+
+<script>
+/* ============ CONFIG ============ */
+const TOMTOM_KEY = (window.ROUTIA_CONFIG || {}).TOMTOM_KEY || '';   // clé prise dans config.js
+const PAYS = 'FR,BE,LU,DE,CH,IT,ES,PT,NL,AT,PL,CZ,GB';
+
+const VEHICULES = {
+  semi:    {mode:'truck', h:4.00, w:2.55, l:16.5, t:44,  ax:11.5, nax:5, vmax:90},
+  porteur: {mode:'truck', h:3.80, w:2.55, l:12.0, t:19,  ax:11.5, nax:2, vmax:90},
+  vul:     {mode:'van',   h:2.80, w:2.20, l:6.5,  t:3.5, ax:2,    nax:2, vmax:130}
+};
+
+/* ============ OUTILS ============ */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+function retour(){ if (history.length > 1) history.back(); else location.href = 'carte.html'; }
+const fmtTime = s => { const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h ? `${h} h ${String(m).padStart(2,'0')}` : `${m} min`; };
+function showErr(m){ $('err').textContent = m || ''; $('err').style.display = m ? 'block' : 'none'; }
+
+/* ============ ÉTAT (mémorisé) ============ */
+const state = Object.assign({veh:'semi', dims:null, adr:false, load:'otherHazmatGeneral', tunnel:'', toll:false},
+                            store.get('routia_itin') || {});
+const save = () => store.set('routia_itin', state);
+
+/* ============ VÉHICULE ============ */
+const DIMS = ['h','w','l','t','ax','nax'];
+function dims(){ return Object.assign({}, VEHICULES[state.veh], state.dims || {}); }
+function renderVehicle(){
+  document.querySelectorAll('.veh').forEach(e => e.classList.toggle('on', e.dataset.v === state.veh));
+  const d = dims();
+  DIMS.forEach(k => $(k).value = d[k]);
+  $('dimsTxt').innerHTML = `<b>${d.h} m</b> haut · <b>${d.l} m</b> long · <b>${d.t} t</b>`;
+}
+document.querySelectorAll('.veh').forEach(e => e.onclick = () => {
+  state.veh = e.dataset.v; state.dims = null; save(); renderVehicle();
+});
+$('dimsBar').onclick = () => $('dimEdit').classList.toggle('open');
+DIMS.forEach(k => $(k).addEventListener('input', () => {
+  state.dims = state.dims || {};
+  state.dims[k] = parseFloat($(k).value) || 0; save();
+  const d = dims(); $('dimsTxt').innerHTML = `<b>${d.h} m</b> haut · <b>${d.l} m</b> long · <b>${d.t} t</b>`;
+}));
+
+/* ============ OPTIONS ============ */
+function renderOptions(){
+  $('optAdr').classList.toggle('on', state.adr);
+  $('adrMore').classList.toggle('open', state.adr);
+  $('optToll').classList.toggle('on', state.toll);
+  document.querySelectorAll('.pills').forEach(g => {
+    const val = state[g.dataset.group];
+    g.querySelectorAll('.pill').forEach(p => p.classList.toggle('on', p.dataset.val === val));
+  });
+}
+$('optAdr').onclick  = () => { state.adr = !state.adr; save(); renderOptions(); };
+$('optToll').onclick = () => { state.toll = !state.toll; save(); renderOptions(); };
+document.querySelectorAll('.pills').forEach(g => g.querySelectorAll('.pill').forEach(p => p.onclick = () => {
+  state[g.dataset.group] = p.dataset.val; save(); renderOptions();
+}));
+
+renderVehicle(); renderOptions();
+
+/* ============ RECHERCHE D'ADRESSE ============ */
+const points = {from:null, to:null};
+function setupSearch(key){
+  const input = $(key), box = $('sugg-'+key); let timer;
+  input.addEventListener('input', () => {
+    points[key] = null; clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 3){ box.style.display = 'none'; return; }
+    timer = setTimeout(async () => {
+      try{
+        const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json`
+          + `?key=${TOMTOM_KEY}&language=fr-FR&limit=5&typeahead=true&countrySet=${PAYS}`;
+        const data = await (await fetch(url)).json();
+        box.innerHTML = '';
+        (data.results || []).forEach(r => {
+          const d = document.createElement('div');
+          const titre = r.poi ? r.poi.name : r.address.freeformAddress;
+          d.innerHTML = titre + (r.poi ? `<small>${r.address.freeformAddress}</small>` : '');
+          d.onclick = () => {
+            input.value = titre;
+            points[key] = {lat:r.position.lat, lon:r.position.lon, label:titre};
+            box.style.display = 'none';
+          };
+          box.appendChild(d);
+        });
+        box.style.display = box.children.length ? 'block' : 'none';
+      }catch(e){ box.style.display = 'none'; }
+    }, 350);
+  });
+  input.addEventListener('blur', () => setTimeout(() => box.style.display = 'none', 200));
+}
+setupSearch('from'); setupSearch('to');
+
+async function geocode(text){
+  const url = `https://api.tomtom.com/search/2/geocode/${encodeURIComponent(text)}.json`
+    + `?key=${TOMTOM_KEY}&language=fr-FR&limit=1&countrySet=${PAYS}`;
+  const r = (await (await fetch(url)).json()).results?.[0];
+  if (!r) throw new Error(`Adresse introuvable : « ${text} »`);
+  return {lat:r.position.lat, lon:r.position.lon, label:r.address.freeformAddress};
+}
+
+/* Destination passée depuis la carte : itineraire.html?to=lat,lon&nom=... */
+(() => {
+  const q = new URLSearchParams(location.search), to = q.get('to');
+  if (to && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(to)){
+    const [lat, lon] = to.split(',').map(Number);
+    points.to = {lat, lon, label: q.get('nom') || 'Destination'};
+    $('to').value = points.to.label;
+  }
+})();
+
+/* ============ POSITION GPS ============ */
+function locate(silent){
+  if (!navigator.geolocation){ if(!silent) showErr("Localisation indisponible sur ce téléphone."); return; }
+  $('btnGps').textContent = '…';
+  navigator.geolocation.getCurrentPosition(p => {
+    points.from = {lat:p.coords.latitude, lon:p.coords.longitude, label:'Ma position'};
+    $('from').value = 'Ma position'; $('btnGps').textContent = '📍 Ma position';
+  }, () => {
+    $('btnGps').textContent = '📍 Ma position';
+    if (!silent) showErr("Position indisponible. Tape l'adresse de départ.");
+  }, {enableHighAccuracy:true, timeout:10000});
+}
+$('btnGps').onclick = () => locate(false);
+locate(true); // on propose directement la position actuelle comme départ
+
+/* ============ CARTE ============ */
+let map, routeLayer, markers = [];
+function initMap(){
+  if (map) return;
+  map = L.map('map', {zoomControl:false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom:19, attribution:'© OpenStreetMap · itinéraire TomTom'}).addTo(map);
+}
+const dot = (c, fill) => L.divIcon({className:'', iconSize:[18,18], iconAnchor:[9,9],
+  html:`<div style="width:18px;height:18px;border-radius:50%;background:${fill};border:4px solid ${c};box-shadow:0 0 0 3px rgba(4,6,8,.8)"></div>`});
+
+/* ============ CALCUL ============ */
+$('go').onclick = async () => {
+  showErr('');
+  const btn = $('go'); btn.disabled = true; btn.classList.add('load'); $('goTxt').textContent = 'CALCUL EN COURS…';
+  try{
+    if (!points.from && $('from').value.trim()) points.from = await geocode($('from').value.trim());
+    if (!points.to && $('to').value.trim())     points.to   = await geocode($('to').value.trim());
+    if (!points.from) throw new Error('Indique ton point de départ.');
+    if (!points.to)   throw new Error('Indique ta destination.');
+
+    const d = dims();
+    const p = new URLSearchParams({
+      key: TOMTOM_KEY, travelMode: d.mode, vehicleCommercial: 'true',
+      vehicleHeight: d.h, vehicleWidth: d.w, vehicleLength: d.l,
+      vehicleWeight: Math.round(d.t * 1000), vehicleAxleWeight: Math.round(d.ax * 1000),
+      vehicleNumberOfAxles: d.nax, vehicleMaxSpeed: d.vmax,
+      traffic: 'true', routeType: 'fastest', language: 'fr-FR', instructionsType: 'text'
+    });
+    p.append('sectionType', 'travelMode'); p.append('sectionType', 'toll');
+    if (state.adr){
+      p.append('vehicleLoadType', state.load);
+      if (state.tunnel) p.append('vehicleAdrTunnelRestrictionCode', state.tunnel);
+    }
+    if (state.toll) p.append('avoid', 'tollRoads');
+
+    const url = `https://api.tomtom.com/routing/1/calculateRoute/`
+      + `${points.from.lat},${points.from.lon}:${points.to.lat},${points.to.lon}/json?${p}`;
+    const res = await fetch(url), data = await res.json();
+    if (!res.ok || !data.routes?.length)
+      throw new Error(data.error?.description || data.detailedError?.message || 'Aucun itinéraire trouvé pour ce véhicule.');
+    showRoute(data.routes[0]);
+  }catch(e){ showErr(e.message); }
+  btn.disabled = false; btn.classList.remove('load'); $('goTxt').textContent = "CALCULER L'ITINÉRAIRE";
+};
+
+function showRoute(r){
+  const s = r.summary, sec = r.sections || [];
+  $('rTime').textContent = fmtTime(s.travelTimeInSeconds);
+  $('rDist').textContent = Math.round(s.lengthInMeters / 1000) + ' km';
+  $('rEta').textContent = new Date(s.arrivalTime).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+  $('rTraffic').textContent = s.trafficDelayInSeconds > 60 ? '+' + fmtTime(s.trafficDelayInSeconds) : 'fluide';
+
+  const tags = [];
+  const nom = {semi:'Semi', porteur:'Porteur', vul:'3,5 t'}[state.veh];
+  tags.push(`<span class="tag a">${nom}</span>`);
+  if (state.adr) tags.push(`<span class="tag a">ADR${state.tunnel ? ' · tunnel ' + state.tunnel : ''}</span>`);
+  tags.push(sec.some(x => x.sectionType === 'TOLL') ? '<span class="tag">💶 Péages</span>' : '<span class="tag">Sans péage</span>');
+  if (state.veh !== 'vul' && s.travelTimeInSeconds > 4.5 * 3600) tags.push('<span class="tag">⏱️ Pause 45 min à prévoir</span>');
+  if (sec.some(x => x.sectionType === 'TRAVEL_MODE' && x.travelMode === 'other'))
+    tags.push('<span class="tag w">⚠️ Accès départ/arrivée non vérifié PL</span>');
+  $('tags').innerHTML = tags.join('');
+
+  const ins = (r.guidance?.instructions || []).filter(i => i.message);
+  $('steps').innerHTML = ins.map(i => `<li>${i.message} <small>· ${(i.routeOffsetInMeters / 1000).toFixed(1)} km</small></li>`).join('');
+  $('nSteps').textContent = ins.length;
+
+  $('result').style.display = 'flex';
+  initMap();
+  const ll = r.legs.flatMap(l => l.points.map(pt => [pt.latitude, pt.longitude]));
+  if (routeLayer) map.removeLayer(routeLayer);
+  markers.forEach(m => map.removeLayer(m));
+  routeLayer = L.layerGroup([
+    L.polyline(ll, {color:'#000', weight:9, opacity:.6}),
+    L.polyline(ll, {color:'#FFAA00', weight:5})
+  ]).addTo(map);
+  markers = [L.marker(ll[0], {icon:dot('#fff', '#040608')}).addTo(map),
+             L.marker(ll[ll.length - 1], {icon:dot('#FFAA00', '#FFAA00')}).addTo(map)];
+  setTimeout(() => { map.invalidateSize(); map.fitBounds(L.latLngBounds(ll), {padding:[28,28]}); }, 50);
+
+  const {lat, lon} = points.to;
+  $('navSygic').href = `https://go.sygic.com/directions?to=${lat},${lon}`;
+  $('navOther').href = `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(points.to.label || 'Destination')})`;
+
+  setTimeout(() => $('result').scrollIntoView({behavior:'smooth', block:'start'}), 120);
+}
+</script>
+</body>
+</html>
