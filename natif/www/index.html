@@ -169,7 +169,7 @@
     <div class="err" id="su-err"></div>
     <button class="btn btn-amber" id="su-btn" onclick="signup()">C'EST PARTI</button>
     <button class="btn btn-ghost" onclick="go('login')">DÉJÀ INSCRIT ? <span>SE CONNECTER</span></button>
-    <p class="note">Ton compte est enregistré en ligne : tu retrouves ton profil et ton historique sur un autre téléphone. Ton mot de passe n'est jamais envoyé en clair.<br>
+    <p class="note">Ton compte est enregistré en ligne : tes heures, ta paie, tes missions, tes réglages et tes discussions sont sauvegardés et tu les retrouves sur un autre téléphone. Ton mot de passe n'est jamais envoyé en clair.<br>
       <a href="#" onclick="openPage('confidentialite','CONFIDENTIALITÉ');return false">Politique de confidentialité</a></p>
   </div>
 </section>
@@ -221,7 +221,7 @@
     <div class="logo"><b>ROUT</b><i>IA</i></div>
     <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
     <h2>Sécurise ton compte</h2>
-    <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Ton profil est maintenant sauvegardé en ligne. Choisis un mot de passe : tu pourras retrouver ton profil et ton historique si tu changes de téléphone. Tu gardes tous tes avantages de testeur.</p>
+    <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Ton profil est maintenant sauvegardé en ligne. Choisis un mot de passe : tu pourras retrouver tes données si tu changes de téléphone. Tu gardes tous tes avantages de testeur.</p>
     <div class="field"><label>📧 Email</label><input id="mg-email" type="email" readonly></div>
     <div class="field"><label>🔒 Mot de passe (8 caractères minimum)</label><input id="mg-pw" type="password" autocomplete="new-password" placeholder="Ton mot de passe"></div>
     <div class="field"><label>Confirme le mot de passe</label><input id="mg-pw2" type="password" autocomplete="new-password" placeholder="Le même mot de passe"></div>
@@ -324,6 +324,7 @@
 <script src="config.js"></script>
 <script src="metiers.js"></script>
 <script src="auth.js"></script>
+<script src="data.js"></script>
 <script>
 const C = window.ROUTIA_CONFIG;
 document.getElementById('su-spec').innerHTML = METIERS.map(g => `<optgroup label="${g.g}">` + g.items.map(([l]) => `<option>${l}</option>`).join('') + '</optgroup>').join('');
@@ -443,7 +444,7 @@ function pwSheet(mode){
   s.onclick = e => { if (e.target === s) closeSheet(); };
   s.innerHTML = `<div class="card">
       <h3>${del ? 'Supprimer mon compte' : 'Changer mon mot de passe'}</h3>
-      <p>${del ? 'Ton profil et ton historique en ligne seront effacés définitivement. Cette action est irréversible.' : 'Les autres appareils seront déconnectés.'}</p>
+      <p>${del ? 'Ton profil et toutes tes données en ligne seront effacés définitivement. Cette action est irréversible.' : 'Les autres appareils seront déconnectés.'}</p>
       <div class="field"><label>Mot de passe actuel</label><input id="pw-old" type="password" autocomplete="current-password"></div>
       ${del ? '' : '<div class="field"><label>Nouveau mot de passe (8 caractères minimum)</label><input id="pw-new" type="password" autocomplete="new-password"></div>'}
       <div class="err" id="pw-err"></div>

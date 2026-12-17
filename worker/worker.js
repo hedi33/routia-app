@@ -270,7 +270,7 @@ async function paie(request, env, headers, ip) {
 /* ── v10 : comptes chauffeurs ──
    Le mot de passe est dérivé dans l'appli (PBKDF2, 150 000 tours) : le serveur reçoit 64 caractères hexa,
    y ajoute un sel aléatoire et ne garde que l'empreinte SHA-256. Sessions : jeton aléatoire, seule son empreinte est gardée. */
-const SESSION_DAYS = 90, MAX_SESSIONS = 8, MAX_FAILS = 8, LOCK_MS = 15 * 60000, SYNC_MAX = 60000;
+const SESSION_DAYS = 90, MAX_SESSIONS = 8, MAX_FAILS = 8, LOCK_MS = 15 * 60000, SYNC_MAX = 60000, DATA_MAX = 1500000;
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const rnd = n => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -428,6 +428,23 @@ async function accounts(request, env, headers, ip, url) {
     await env.DB.prepare('UPDATE users SET sync = ?, sync_at = ? WHERE email = ?').bind(txt, Date.now(), ses.email).run();
     return json({ sync: merged }, 200, noStore);
   }
+  /* Sauvegarde complète : un bloc par compte, avec un numéro de version pour que deux appareils ne s'écrasent pas */
+  if (path === '/data') {
+    if (limited('data:' + ses.email, 120, 3600000)) return bad('Trop de sauvegardes, réessaie plus tard', 429);
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS userdata (email TEXT PRIMARY KEY, data TEXT, rev INTEGER, updated INTEGER)').run();
+    const row = await env.DB.prepare('SELECT data, rev FROM userdata WHERE email = ?').bind(ses.email).first();
+    const rev = row ? row.rev : 0;
+    if (request.method === 'GET') { let data = {}; try { data = JSON.parse(row.data); } catch {} return json({ rev, data }, 200, noStore); }
+    if (request.method === 'PUT') {
+      const b = await body(); if (!b || !b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return bad('Requête invalide');
+      if (b.rev !== rev) return bad('Données modifiées ailleurs', 409);
+      const txt = JSON.stringify(b.data);
+      if (new TextEncoder().encode(txt).length > DATA_MAX) return bad('Données trop grosses', 413);
+      await env.DB.prepare('INSERT INTO userdata (email, data, rev, updated) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET data = excluded.data, rev = excluded.rev, updated = excluded.updated')
+        .bind(ses.email, txt, rev + 1, Date.now()).run();
+      return json({ rev: rev + 1 }, 200, noStore);
+    }
+  }
   if (path === '/auth/password' && request.method === 'POST') {
     const b = await body(); if (!b || !okKey(b.pw) || !okKey(b.newpw)) return bad('Mot de passe invalide');
     if (!(await checkPw(env, user, b.pw))) return bad('Mot de passe actuel incorrect', 401);
@@ -440,6 +457,8 @@ async function accounts(request, env, headers, ip, url) {
     const b = await body(); if (!b || !okKey(b.pw)) return bad('Mot de passe invalide');
     if (!(await checkPw(env, user, b.pw))) return bad('Mot de passe incorrect', 401);
     await env.DB.prepare('DELETE FROM sessions WHERE email = ?').bind(ses.email).run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS userdata (email TEXT PRIMARY KEY, data TEXT, rev INTEGER, updated INTEGER)').run();
+    await env.DB.prepare('DELETE FROM userdata WHERE email = ?').bind(ses.email).run();
     await env.DB.prepare('DELETE FROM users WHERE email = ?').bind(ses.email).run();
     return json({ ok: true }, 200, noStore);
   }
@@ -463,7 +482,7 @@ export default {
       if (request.method === 'POST' && url.pathname === '/spots/vote') return spotsVote(request, env, headers, ip);
       return json({ error: 'Route inconnue' }, 404, headers);
     }
-    if (url.pathname.startsWith('/auth/') || url.pathname === '/me' || url.pathname === '/sync') return accounts(request, env, headers, ip, url);
+    if (url.pathname.startsWith('/auth/') || url.pathname === '/me' || url.pathname === '/sync' || url.pathname === '/data') return accounts(request, env, headers, ip, url);
     if (request.method === 'POST' && url.pathname === '/paie') return paie(request, env, headers, ip);
     if (request.method === 'POST' && url.pathname === '/') return ai(request, env, headers, ip);
     return json({ error: 'Méthode non autorisée' }, 405, headers);
