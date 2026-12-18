@@ -153,6 +153,13 @@
     #tachyView .tv-bar i { display:block; height:100%; }
     #tachyView .tv-sub { font-size:12px; color:var(--textD); }
     #tachyView .tv-wrap { margin:0; }
+    #tachyState { display:flex; align-items:center; gap:8px; margin:0 0 10px; padding:7px 12px; border-radius:12px; border:1px solid var(--border); background:var(--s1); font-size:12px; color:var(--textD); line-height:1.35; }
+    #tachyState[hidden] { display:none; }
+    #tachyState i { width:8px; height:8px; border-radius:50%; flex:none; background:#3A4D6A; }
+    #tachyState.ok i { background:#00E87A; box-shadow:0 0 6px #00E87A88; }
+    #tachyState.warn { border-color:#FFAA0055; }
+    #tachyState.warn i { background:#FFAA00; }
+    #tachyState b { color:var(--text); font-weight:600; }
   </style>
 </head>
 <body>
@@ -162,6 +169,7 @@
     <div class="clock" id="clockDisplay">--:--:--</div>
   </div>
 
+  <div id="tachyState" hidden></div>
   <div id="tachyView" hidden></div>
 
   <div class="mode-bar">
@@ -590,6 +598,31 @@ function renderAuto(){
 
 render();
 setInterval(render, 1000);
+
+/* v10.28 : pastille d'état du tachy (affichage seul : elle lit ce que tachy.html a déjà enregistré, elle ne touche pas à la connexion) */
+function renderTachyState(){
+  const el = $('tachyState'); if (!el) return;
+  try {
+    const rd = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+    const raw = k => { try { return localStorage.getItem(k); } catch { return null; } };
+    const v = rd('routia_tachy_view'), live = +rd('routia_tachy_live') || 0;
+    const last = Math.max(v && v.at ? v.at : 0, live);
+    const paired = !!(raw('routia_tachy') || raw('routia_tachy_auto') || last);
+    if (!paired) { el.hidden = true; return; }
+    const age = Date.now() - last;
+    const hour = t => new Date(t).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+    const ago = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? pad(m % 60) : ''); };
+    let cls = '', html;
+    if (last && age < 120000) { cls = 'ok'; html = '<b>Tachy connecté</b> · lu à ' + hour(last); }
+    else if (last && age < 12 * 3600000) { cls = 'warn'; html = '<b>Tachy déconnecté</b> depuis ' + ago(age) + ' · dernière lecture à ' + hour(last) + '. Les temps ci-dessous viennent du chrono ROUTIA' + (raw('routia_tachy_auto') ? ' ; ROUTIA se reconnecte dès que le tachy est à portée.' : '.'); }
+    else { html = '<b>Tachy non connecté</b>' + (last ? ' · dernière lecture le ' + new Date(last).toLocaleDateString('fr-FR', { day:'numeric', month:'short' }) + ' à ' + hour(last) : '') + '. Ouvre l\'écran Tachy pour le relier.'; }
+    el.className = cls; el.innerHTML = '<i></i><span>' + html + '</span>'; el.hidden = false;
+  } catch { el.hidden = true; }
+}
+renderTachyState();
+setInterval(renderTachyState, 5000);
+window.addEventListener('storage', renderTachyState);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderTachyState(); });
 
 /* v10.9 : tachygraphe connecté (lu il y a moins de 2 min) → ses temps remplacent le chrono manuel */
 function renderTachy(){
