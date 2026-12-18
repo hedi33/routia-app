@@ -161,6 +161,7 @@
     #tachyState.warn i { background:#FFAA00; }
     #tachyState b { color:var(--text); font-weight:600; }
   </style>
+<link rel="stylesheet" href="theme-d.css"><script src="theme-d.js" defer></script>
 </head>
 <body>
 <div id="app">
@@ -173,11 +174,11 @@
   <div id="tachyView" hidden></div>
 
   <div class="mode-bar">
-    <button class="mode-btn" id="btn-drive" onclick="setMode('drive')"><span class="m-icon">🚛</span><span class="m-lbl">CONDUITE</span></button>
-    <button class="mode-btn" id="btn-work"  onclick="setMode('work')"><span class="m-icon">⚒️</span><span class="m-lbl">TRAVAIL</span></button>
-    <button class="mode-btn" id="btn-pause" onclick="setMode('pause')"><span class="m-icon">☕</span><span class="m-lbl">PAUSE</span></button>
-    <button class="mode-btn" id="btn-rest"  onclick="setMode('rest')"><span class="m-icon">😴</span><span class="m-lbl">REPOS</span></button>
-    <button class="mode-btn" id="btn-dispo" onclick="setMode('dispo')"><span class="m-icon">⏳</span><span class="m-lbl">DISPO</span></button>
+    <button class="mode-btn" id="btn-drive" onclick="setMode('drive')"><span class="m-icon"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h11v9H2zM13 10h4l3 3v3h-7z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span><span class="m-lbl">CONDUITE</span></button>
+    <button class="mode-btn" id="btn-work"  onclick="setMode('work')"><span class="m-icon"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5 5L3 18l3 3 6.5-6.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></span><span class="m-lbl">TRAVAIL</span></button>
+    <button class="mode-btn" id="btn-pause" onclick="setMode('pause')"><span class="m-icon"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 9h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2"/></svg></span><span class="m-lbl">PAUSE</span></button>
+    <button class="mode-btn" id="btn-rest"  onclick="setMode('rest')"><span class="m-icon"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><span class="m-lbl">REPOS</span></button>
+    <button class="mode-btn" id="btn-dispo" onclick="setMode('dispo')"><span class="m-icon"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 5 5 5 9s-5 4-5 9M17 3c0 5-5 5-5 9s5 4 5 9"/></svg></span><span class="m-lbl">DISPO</span></button>
   </div>
 
   <div class="timer-card" id="timerCard">
