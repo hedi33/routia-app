@@ -13,11 +13,11 @@ h1,h2,h3,.section-title,.block-title,.nm,.hello-name{font-family:var(--num);lett
 .logo{font-family:var(--num)!important;letter-spacing:1px}
 .header .logo,#app>.header .logo{border:3px solid var(--text);border-radius:10px;padding:2px 10px;line-height:1.1;font-size:26px}
 /* cartes : bande ambre en haut, comme un panneau */
-.card,.section-card,.timer-card,.kpi,.block,.new-tachy,.rse-item{border-top:4px solid var(--amber)!important;border-radius:14px!important}
-.block{border-top-width:5px!important}
+.card,.section-card,.timer-card,.kpi,.block,.new-tachy,.rse-item{border-top:3px solid var(--amber)!important;border-radius:14px!important}
+.block{border-top-width:3px!important}
 .sheet .card{border-top:4px solid var(--amber)!important;border-radius:20px 20px 0 0!important}
 .timer-card{border-color:var(--border)}
-.timer-display{font-size:70px!important;font-weight:800!important;letter-spacing:-1px!important;line-height:.95!important}
+.timer-display{font-size:96px!important;font-weight:800!important;letter-spacing:-1px!important;line-height:.95!important}
 .mode-label,.s-label,.label,.lbl,.rse-key{font-family:var(--num);letter-spacing:2px!important;text-transform:uppercase;font-weight:700}
 .rse-val,.tv-val,.val,.kpi b,.pp-p,.ring-pct{font-family:var(--num)!important;font-weight:800}
 /* modes : tuiles carrées à bordure épaisse */
@@ -49,3 +49,119 @@ nav button:active{transform:scale(.92)}
 .rv.in{opacity:1;transform:none;transition:opacity .45s var(--tr),transform .45s var(--tr)}
 .bar>*,.fill{transition:width .9s var(--tr)}
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.ctrl-btn.main,nav button.on .ti{animation:none}*{transition-duration:.01ms!important}}
+
+/* ===== v10.33 : mise en page du chrono comme la maquette D ===== */
+.timer-top{display:block!important}
+.ring-wrap{display:none!important}
+.tbar-wrap{display:flex;align-items:center;gap:10px;margin-top:12px}
+.tbar{flex:1;height:14px;border-radius:8px;background:var(--border);overflow:hidden}
+.tbar-fill{height:100%;width:0;background:var(--amber);border-radius:8px;transition:width .8s var(--tr),background .3s}
+.tbar-sub{font:700 14px var(--ui);white-space:nowrap;color:var(--text)}
+.limit-label{font-family:var(--ui)}
+.controls{display:flex!important;align-items:stretch!important;gap:10px!important;margin-top:16px!important}
+.ctrl-btn.main{order:1;flex:1;width:auto!important;height:64px!important;border-radius:16px!important;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--num)!important;font-size:24px!important;font-weight:800;letter-spacing:1px;animation:none!important}
+.ctrl-btn.main .ti{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ctrl-btn.sec{order:0;width:64px!important;height:64px!important;border-radius:16px!important}
+.ctrl-btn.sec:last-child{order:2}
+.status-row{display:none!important}
+.plates{display:flex;gap:10px;margin:2px 0 8px}
+.plate{flex:1;background:var(--s2);border:1px solid var(--border);border-top:6px solid var(--amber);border-radius:14px;padding:8px 12px 10px}
+.plate-l{font:700 14px var(--num);letter-spacing:2px;color:var(--textD)}
+.plate-v{font:800 32px/1.05 var(--num)}
+.plate-m{font:600 12px var(--ui);color:var(--textD)}
+.plate-bar{height:5px;border-radius:3px;background:var(--border);margin-top:6px;overflow:hidden}
+.plate-bar i{display:block;height:100%;border-radius:3px;transition:width .8s var(--tr)}
+.plate-note{display:flex;justify-content:space-between;align-items:center;background:var(--s2);border:1px solid var(--border);border-top:6px solid var(--amber);border-radius:14px;padding:10px 16px;margin-bottom:12px;font:700 19px var(--num);letter-spacing:.5px;text-transform:uppercase}
+.plate-note b{font:800 26px var(--num);color:var(--text)}
+.timer-display{font-size:96px!important}
+.ctrl-btn.main span{white-space:nowrap}
+.ctrl-btn.main .ti{flex:none;width:26px!important;height:26px!important}
+
+/* ===== Agents IA : panneaux comme la maquette D ===== */
+#grid-view .grid .card,#grid-view .list .row{border-top:1px solid var(--border)!important;border-left:10px solid var(--ac,var(--amber))!important;border-radius:16px!important}
+#grid-view .card .nm{font-family:var(--num)!important;font-size:25px!important;line-height:1!important;text-transform:uppercase;letter-spacing:.5px}
+#grid-view .card .ds{font-size:12px!important;min-height:0!important}
+#grid-view .card .cta{display:none!important}
+#grid-view .card .ic{background:transparent!important;width:auto!important;height:auto!important;font-size:30px!important;margin-bottom:10px!important}
+#grid-view .card.wide{background:var(--amber)!important;border-color:var(--amber)!important;border-left-width:1px!important;color:#1A1000}
+#grid-view .card.wide .nm,#grid-view .card.wide .ds{color:#1A1000!important}
+#grid-view .card.wide .ic{background:rgba(0,0,0,.15)!important;width:50px!important;height:50px!important;border-radius:12px!important}
+#grid-view .row .nm{font-family:var(--num)!important;font-size:19px!important;text-transform:uppercase}
+#grid-view .row .ds{font-size:12px!important}
+.top h1{font-family:var(--num);font-size:42px!important;line-height:1}
+.sec{font-family:var(--num);font-size:17px!important;letter-spacing:2px!important;color:var(--textD)!important}
+/* chat */
+.bar{border-bottom:1px solid var(--border)}
+.bar .nm{font-family:var(--num)!important;font-size:22px!important;text-transform:uppercase}
+.m{font-size:16px!important;line-height:1.4!important;border-radius:18px!important}
+.m.u{border-bottom-right-radius:4px!important}
+#grid-view .card .ic{box-shadow:none!important;justify-content:flex-start!important;display:block!important}
+#grid-view .card.wide .ic{display:flex!important;justify-content:center!important}
+#grid-view .card .nm{font-size:22px!important;overflow-wrap:anywhere}
+#grid-view .card .nm{font-size:20px!important;overflow-wrap:break-word!important}
+
+/* ===== Bilan RSE (chrono) : lignes comme l'écran Tachy de la maquette D ===== */
+#barsContainer{display:flex;flex-direction:column;gap:10px}
+#barsContainer .bar-row{margin:0!important;background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+#barsContainer .bar-label{font:700 19px var(--num);letter-spacing:.5px;text-transform:uppercase;color:var(--text)}
+#barsContainer .bar-value{font:800 21px var(--num)!important}
+.bar-track{height:12px!important;border-radius:6px!important;margin-top:4px}
+.bar-fill{border-radius:6px!important;transition:width .9s var(--tr),background .4s!important}
+.section-title{font-size:16px!important;letter-spacing:2px!important;color:var(--textD)!important}
+.section-title,.s-label{font-family:var(--num)}
+/* ===== Paie ===== */
+.kpi{padding:12px 14px!important}
+.kpi span{font:700 14px var(--num)!important;letter-spacing:1.5px!important}
+.kpi b{font-size:34px!important;line-height:1.1}
+/* ===== Transitions d'écran ===== */
+@keyframes tabIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pushIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes pageIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+.tab:not(.hidden){animation:tabIn .35s var(--tr)}
+#chat-view{animation:pushIn .38s var(--tr)}
+#chat-view[style*="none"]{animation:none}
+body{animation:pageIn .35s var(--tr)}
+#grid-view .card{animation:tabIn .45s var(--tr) both}
+@media (prefers-reduced-motion:reduce){.tab,#chat-view,body,#grid-view .card{animation:none!important}}
+/* ===== Variante « police de base » (police système de l'appli d'origine) ===== */
+html.fsys{--ui:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--num:var(--ui);--mono:var(--ui)}
+html.fsys h1,html.fsys h2,html.fsys h3,html.fsys .section-title,html.fsys .block-title,html.fsys .nm,html.fsys .logo,html.fsys .btn,html.fsys nav button{font-weight:800}
+html.fsys .timer-display{font-size:62px!important;letter-spacing:-1px!important;font-weight:800!important}
+html.fsys .plate-v,html.fsys .kpi b{font-size:26px!important}
+html.fsys .plate-note b{font-size:22px}
+html.fsys .ctrl-btn.main{font-size:19px!important}
+html.fsys .top h1{font-size:30px!important}
+html.fsys #grid-view .card .nm{font-size:16px!important}
+html.fsys .bar-row .bar-label{font-size:14px!important}
+html.fsys .bar-row .bar-value{font-size:15px!important}
+html.fsys .plate-note{font-size:14px}
+html.fsys .mode-btn .m-lbl{font-size:10px!important}
+html.fsys nav button{font-size:10px!important}
+html.fsys .section-title,html.fsys .kpi span,html.fsys .plate-l,html.fsys .lbl,html.fsys .mode-label{letter-spacing:.8px!important;font-size:12px!important}
+html.fsys #grid-view .card .nm{font-size:13px!important;overflow-wrap:break-word;hyphens:auto}
+html.fsys #barsContainer .bar-row{padding:10px 12px}
+html.fsys #barsContainer .bar-label{font-size:13px!important;letter-spacing:0}
+html.fsys .kpi b{font-size:24px!important}
+html.fsys .plate-note{font-size:12px;letter-spacing:0}
+html.fsys .tbar-sub{font-size:13px}
+
+/* ===== Ombres adoucies (v10.33) : pas de lueur, pas de relief ===== */
+*{text-shadow:none!important}
+.ctrl-btn.main{box-shadow:0 2px 6px rgba(0,0,0,.35)!important;animation:none!important}
+.btn-amber,.nt-go,.fab{box-shadow:0 2px 6px rgba(0,0,0,.35)!important}
+.timer-card::before{opacity:.25}
+.new-tachy{box-shadow:none!important}.new-tachy::after{opacity:.4}
+.nt-ico,.ic,#grid-view .card .ic{filter:none!important;box-shadow:none!important}
+.mode-btn.active{transform:none!important}
+.mode-btn{border-width:2px!important}
+.plate,.plate-note{border-top-width:3px!important}
+.plate-bar,.tbar,.bar-track{box-shadow:none!important}
+.bar-fill{box-shadow:none!important}
+.card,.section-card,.timer-card,.kpi,.block{box-shadow:none!important}
+nav{border-top-width:2px!important}
+#grid-view .card{border-left-width:6px!important}
+
+/* pictogrammes dessinés */
+svg.ico{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic svg.ico,.ico-big svg.ico{width:1em;height:1em}
+.card .ic,.row .ic,.bar .ic,.nt-ico{line-height:0}

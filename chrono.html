@@ -161,7 +161,7 @@
     #tachyState.warn i { background:#FFAA00; }
     #tachyState b { color:var(--text); font-weight:600; }
   </style>
-<link rel="stylesheet" href="theme-d.css"><script src="theme-d.js" defer></script>
+<link rel="stylesheet" href="theme-d.css"><script src="theme-d.js"></script>
 </head>
 <body>
 <div id="app">
@@ -196,6 +196,7 @@
         <div class="ring-center"><div class="ring-pct" id="ringPct">0%</div><div class="ring-sub">utilisé</div></div>
       </div>
     </div>
+    <div class="tbar-wrap" id="tbarWrap"><div class="tbar"><div class="tbar-fill" id="tbarFill"></div></div><div class="tbar-sub" id="tbarSub"></div></div>
     <div class="rest-panel" id="restPanel" style="display:none">
       <div class="rest-types" id="restTypes"></div>
       <div class="rest-end"><div class="s-label">Reprise possible</div><div class="rest-at" id="restAt">--</div><div class="rest-left" id="restLeft"></div></div>
@@ -210,6 +211,9 @@
       <div><span class="s-label">Reste : </span><span class="remain-label" id="remainLbl">4:30:00</span></div>
     </div>
   </div>
+
+  <div class="plates" id="plates"></div>
+  <div class="plate-note" id="plateNote"></div>
 
   <div id="alertZone"></div>
 
@@ -379,7 +383,7 @@ function render(){
   $('modeLbl').textContent = M.label; $('limitLbl').textContent = M.limitLbl;
   if (autoCfg().on) $('modeLbl').insertAdjacentHTML('beforeend', '<span class="auto-badge">AUTO</span>');
   const pb = $('playBtn'); pb.style.background = M.btnBg; pb.style.color = M.btnColor; pb.style.boxShadow = '0 6px 24px ' + M.btnShadow;
-  pb.textContent = s.running ? '⏸' : '▶';
+  pb.innerHTML = s.running ? '<svg class="ti" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><span>ARRÊTER</span>' : '<svg class="ti" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span>DÉMARRER</span>'; pb.setAttribute('aria-label', s.running ? 'Arrêter le chrono' : 'Démarrer le chrono');
   $('statusTxt').textContent = s.running ? 'En cours' : (el > 0 ? 'En pause' : 'En attente');
   $('statusTxt').style.color = s.running ? M.color : (el > 0 ? '#FFE000' : '#3A4D6A');
 
@@ -395,6 +399,9 @@ function render(){
   $('timerDisplay').textContent = fmt(el); $('timerDisplay').style.color = ac;
   $('ringPct').textContent = pct + '%'; $('ringPct').style.color = ac;
   $('ringArc').style.stroke = ac; $('ringArc').style.strokeDashoffset = String(226.2 * (1 - pct/100));
+  { const tf = $('tbarFill'); if (tf) { tf.style.width = pct + '%'; tf.style.background = ac; }
+    const left = Math.max(0, maxSec - ref), ts = $('tbarSub'); if (ts) { ts.style.color = over ? '#FF3355' : ''; ts.textContent = isRest ? (left > 0 ? 'repos : encore ' + fmtShort(left) : 'repos minimum fait') : (s.mode === 'drive' ? (left > 0 ? fmtShort(left) + ' avant pause' : 'pause à prendre maintenant') : (left > 0 ? 'reste ' + fmtShort(left) : 'limite atteinte')); }
+    renderPlates(T); }
   const remain = Math.max(0, maxSec - ref);
   $('remainLbl').textContent = fmt(remain); $('remainLbl').style.color = isRest ? M.color : remain < 900 ? '#FF3355' : remain < 1800 ? '#FFE000' : M.color;
   card.style.animation = over ? 'critPulse 1s ease infinite' : 'none'; card.style.borderColor = over ? '#FF3355' : M.color + '60';
@@ -455,6 +462,16 @@ function renderService(s){
     + `<div style="font-size:11px;color:#8A9BBE;margin-top:6px">Journée commencée à ${pad(new Date(W.start).getHours())}h${pad(new Date(W.start).getMinutes())}${W.night ? ' · travail de nuit (0h-5h)' : ''}</div>`;
 }
 function hhmmAt(sec){ const d = new Date(Date.now() + sec * 1000); return pad(d.getHours()) + 'h' + pad(d.getMinutes()); }
+/* v10.33 : plaques Jour / Semaine / 2 semaines sous le chrono (affichage seul, mêmes totaux que les barres) */
+function renderPlates(T){
+  const H = x => { const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60); return h + 'h' + pad(m); };
+  const P = [['JOUR', T.daily, T.dailyMax, '#FFAA00'], ['SEMAINE', T.weekly, 56 * 3600, '#5B8CFF'], ['2 SEM.', T.biweekly, 90 * 3600, '#5B8CFF']];
+  const box = $('plates'); if (!box) return;
+  const html = P.map(p => { const pc = Math.min(100, p[1] / p[2] * 100), c = pc >= 100 ? '#FF3355' : pc >= 85 ? '#FFE000' : p[3];
+    return '<div class="plate"><div class="plate-l">' + p[0] + '</div><div class="plate-v" style="color:' + c + '">' + H(p[1]) + '</div><div class="plate-m">max ' + H(p[2]) + '</div><div class="plate-bar"><i style="width:' + pc.toFixed(1) + '%;background:' + c + '"></i></div></div>'; }).join('');
+  if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+  const nt = $('plateNote'); if (nt) { const rd = Math.max(0, T.dailyMax - T.daily); nt.innerHTML = '<span>Conduite restante aujourd\'hui</span><b>' + H(rd) + '</b>'; }
+}
 function renderBars(T){
   $('barsContainer').innerHTML = BARS.map(b => {
     const max = b.key === 'daily' ? T.dailyMax : b.max;
