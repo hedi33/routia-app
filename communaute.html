@@ -56,7 +56,7 @@ async function load(){
   if (!RoutiaSpots.enabled()) { $('list').innerHTML = '<div class="msg">La communauté sera disponible très bientôt.</div>'; return; }
   let pos = null;
   try { pos = await R.position(8000); } catch (e) {}
-  if (!pos) { $('list').innerHTML = '<div class="msg">Active la localisation pour voir les emplacements partagés autour de toi.</div>'; return; }
+  if (!pos) { $('list').innerHTML = R.geoMsg('Les emplacements partagés autour de toi apparaîtront dès que ta position sera trouvée.'); return; }
   $('where').textContent = pos.name ? pos.name : 'dans un rayon de 50 km';
   let spots = [];
   try { spots = await RoutiaSpots.near(pos.lat, pos.lng, 50); } catch (e) {}

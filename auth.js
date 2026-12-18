@@ -41,9 +41,17 @@
     if (!mon || typeof mon !== 'object') return;
     const s = st.get(RSE_KEY);
     if (s && s.days) {
-      s.mon = s.mon || {}; let ch = false;
-      Object.keys(mon).forEach(k => { if (!s.mon[k] || tot(mon[k]) > tot(s.mon[k])) { s.mon[k] = mon[k]; ch = true; } });
-      if (ch) st.set(RSE_KEY, s);
+      s.mon = s.mon || {}; s.svc = s.svc || {}; s.acc = s.acc || {};
+      /* les totaux du compte servent aussi au bilan (jour, semaine, quinzaine) des 3 dernières semaines */
+      const lim = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
+      Object.keys(mon).forEach(k => {
+        if (!s.mon[k] || tot(mon[k]) > tot(s.mon[k])) s.mon[k] = mon[k];
+        if (k < lim) return;
+        s.acc[k] = mon[k];
+        s.days[k] = Math.max(s.days[k] || 0, mon[k].d || 0);
+        s.svc[k] = Math.max(s.svc[k] || 0, tot(mon[k]));
+      });
+      st.set(RSE_KEY, s);
     } else {
       /* Téléphone neuf : rse.js reprendra ces jours au prochain démarrage */
       const ib = st.get(INBOX) || {};

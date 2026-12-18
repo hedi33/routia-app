@@ -87,7 +87,7 @@ async function load(force){
   if (!pos) {
     tile('t-near', null, 'Active le GPS');
     try { tile('t-low', (await RoutiaFuel.cheapest(fuel, null, null, 0, 1))[0], ''); $('t-low').querySelector('.s').textContent = 'Meilleur prix France'; } catch { tile('t-low', null, 'Indisponible'); }
-    $('near').innerHTML = '<div class="msg">📍 Active la localisation pour voir les stations autour de toi.</div>';
+    $('near').innerHTML = R.geoMsg('Les stations autour de toi apparaîtront dès que ta position sera trouvée.');
     if (!compact) { $('pl').innerHTML = ''; $('as24').innerHTML = ''; }
     return;
   }

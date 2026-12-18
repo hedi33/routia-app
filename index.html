@@ -135,6 +135,7 @@
   .nt-live .dot{width:9px;height:9px;border-radius:50%;background:#00E87A;flex-shrink:0;animation:ntp 2s infinite}
   @keyframes ntp{50%{opacity:.35}}
   .nt-foot{font-size:10.5px;color:var(--dim);margin-top:10px;line-height:1.4}
+.nt-live[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -168,7 +169,7 @@
     <div class="err" id="su-err"></div>
     <button class="btn btn-amber" id="su-btn" onclick="signup()">C'EST PARTI</button>
     <button class="btn btn-ghost" onclick="go('login')">DÉJÀ INSCRIT ? <span>SE CONNECTER</span></button>
-    <p class="note">Ton compte est enregistré en ligne : tu retrouves ton profil et ton historique sur un autre téléphone. Ton mot de passe n'est jamais envoyé en clair.<br>
+    <p class="note">Ton compte est enregistré en ligne : tes heures, ta paie, tes missions, tes réglages et tes discussions sont sauvegardés et tu les retrouves sur un autre téléphone. Ton mot de passe n'est jamais envoyé en clair.<br>
       <a href="#" onclick="openPage('confidentialite','CONFIDENTIALITÉ');return false">Politique de confidentialité</a></p>
   </div>
 </section>
@@ -220,7 +221,7 @@
     <div class="logo"><b>ROUT</b><i>IA</i></div>
     <div class="tag">L'ASSISTANT IA DES ROUTIERS</div>
     <h2>Sécurise ton compte</h2>
-    <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Ton profil est maintenant sauvegardé en ligne. Choisis un mot de passe : tu pourras retrouver ton profil et ton historique si tu changes de téléphone. Tu gardes tous tes avantages de testeur.</p>
+    <p class="note" style="margin:0 0 16px;text-align:left;font-size:13px">Ton profil est maintenant sauvegardé en ligne. Choisis un mot de passe : tu pourras retrouver tes données si tu changes de téléphone. Tu gardes tous tes avantages de testeur.</p>
     <div class="field"><label>📧 Email</label><input id="mg-email" type="email" readonly></div>
     <div class="field"><label>🔒 Mot de passe (8 caractères minimum)</label><input id="mg-pw" type="password" autocomplete="new-password" placeholder="Ton mot de passe"></div>
     <div class="field"><label>Confirme le mot de passe</label><input id="mg-pw2" type="password" autocomplete="new-password" placeholder="Le même mot de passe"></div>
@@ -265,6 +266,10 @@
         <button class="nt-demo" onclick="openTachy('?demo')">Voir la démo</button>
       </div>
       <button class="nt-live" id="ntLive" hidden onclick="openTachy('')"><span class="dot"></span><span id="ntLiveText"></span></button>
+      <div role="button" tabindex="0" onclick="openCard()" style="cursor:pointer;position:relative;z-index:1;margin-top:12px;padding:11px 12px;border-radius:12px;border:1px solid #FFAA0055;background:#FFAA0010">
+        <div style="font-size:13.5px;font-weight:800;color:#FFAA00">💳 Nouveau : lis ta carte conducteur ›</div>
+        <div style="font-size:12px;color:var(--textD);line-height:1.45;margin-top:3px">Récupère tes jours passés dans le chrono : importe le fichier .ddd de ta carte (donné par ton entreprise ou un lecteur de carte).</div>
+      </div>
       <div class="nt-foot">Il faut un tachygraphe intelligent récent (VDO DTCO 4.1, Stoneridge SE5000 Smart 2) et un téléphone Android. Ton avis compte : dis-nous si ça marche dans ton camion !</div>
     </div>
 
@@ -319,6 +324,8 @@
 <script src="config.js"></script>
 <script src="metiers.js"></script>
 <script src="auth.js"></script>
+<script src="data.js"></script>
+<script src="avis.js"></script>
 <script>
 const C = window.ROUTIA_CONFIG;
 document.getElementById('su-spec').innerHTML = METIERS.map(g => `<optgroup label="${g.g}">` + g.items.map(([l]) => `<option>${l}</option>`).join('') + '</optgroup>').join('');
@@ -438,7 +445,7 @@ function pwSheet(mode){
   s.onclick = e => { if (e.target === s) closeSheet(); };
   s.innerHTML = `<div class="card">
       <h3>${del ? 'Supprimer mon compte' : 'Changer mon mot de passe'}</h3>
-      <p>${del ? 'Ton profil et ton historique en ligne seront effacés définitivement. Cette action est irréversible.' : 'Les autres appareils seront déconnectés.'}</p>
+      <p>${del ? 'Ton profil et toutes tes données en ligne seront effacés définitivement. Cette action est irréversible.' : 'Les autres appareils seront déconnectés.'}</p>
       <div class="field"><label>Mot de passe actuel</label><input id="pw-old" type="password" autocomplete="current-password"></div>
       ${del ? '' : '<div class="field"><label>Nouveau mot de passe (8 caractères minimum)</label><input id="pw-new" type="password" autocomplete="new-password"></div>'}
       <div class="err" id="pw-err"></div>
@@ -552,6 +559,22 @@ function openTachy(q){
   ov.classList.remove('hidden');
   history.pushState({tachy:1}, '');
 }
+/* Annonce de l'accueil : ouvre la page tachy directement sur la carte (sans la recharger si elle est déjà ouverte) */
+function openCard(){
+  openTachy('');
+  const f = $('tachyOv').querySelector('iframe');
+  const go = () => { const c = f.contentDocument && f.contentDocument.getElementById('vCard'); if (c) c.scrollIntoView({ block:'center' }); return !!c; };
+  if (!go()) f.addEventListener('load', () => setTimeout(go, 400), { once:true });
+}
+/* v10.16 : au démarrage, si le tachy était connecté, la page tachy se charge en arrière-plan pour se reconnecter toute seule */
+function preloadTachy(){
+  if ($('tachyOv')) return;
+  const ov = document.createElement('div'); ov.className = 'overlay hidden'; ov.id = 'tachyOv'; ov.dataset.src = 'tachy.html';
+  ov.innerHTML = `<div class="ov-bar"><button aria-label="Retour" onclick="history.back()">←</button><span>TACHYGRAPHE</span></div>
+      <iframe allow="bluetooth; serial; geolocation" title="Tachygraphe"></iframe>`;
+  ov.querySelector('iframe').src = 'tachy.html';
+  document.body.appendChild(ov);
+}
 function hideTachy(){ const ov = $('tachyOv'); if (ov) ov.classList.add('hidden'); }
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data) return;
@@ -582,6 +605,7 @@ function startApp(){
   history.replaceState({}, ''); history.pushState({}, '');
   tab('accueil');
   ROUTIA_AUTH.syncNow(true);
+  try{ if (localStorage.getItem('routia_tachy_auto')) setTimeout(preloadTachy, 1500); }catch{}
 }
 
 function updateOnline(){ $('offline').classList.toggle('hidden', navigator.onLine); }
@@ -608,5 +632,41 @@ if ('serviceWorker' in navigator) {
 <script src="auto.js"></script>
 <!-- Alertes du chrono sur l'écran du téléphone -->
 <script src="notif.js"></script>
+<!-- v10.5 : ROUTIA ouverte ailleurs que dans Chrome (Samsung Internet, fenêtre simplifiée) : position et tachy impossibles -->
+<script>
+(function(){
+  const ua = navigator.userAgent || '', android = /Android/i.test(ua);
+  const samsung = /SamsungBrowser/i.test(ua), webview = /; wv\)/.test(ua), firefox = /Firefox/i.test(ua);
+  const noBt = !navigator.bluetooth;
+  const force = /[?&]diag\b/.test(location.search);
+  let skip = 0; try { skip = +localStorage.getItem('routia_engine_skip') || 0; } catch (e) {}
+  const bad = android && (samsung || webview || firefox || noBt);
+  if (!force && (!bad || Date.now() < skip)) return;
+  const where = samsung ? 'Samsung Internet' : webview ? 'une fenêtre simplifiée (WebView)' : firefox ? 'Firefox' : 'un navigateur sans Bluetooth';
+  async function report(){
+    let geo = '?'; try { geo = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) {}
+    let v = '?'; try { v = (await caches.keys()).filter(k => /^routia-v/.test(k)).join(','); } catch (e) {}
+    return 'Diagnostic ROUTIA\nVersion : ' + v + '\nOuvert dans : ' + where + (bad ? '' : ' (OK)') +
+      '\nBluetooth navigateur : ' + (noBt ? 'NON' : 'oui') + '\nAutorisation position : ' + geo +
+      '\nMode appli : ' + (matchMedia('(display-mode: standalone)').matches ? 'oui' : 'non') + '\n' + ua;
+  }
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:10px;right:10px;bottom:84px;z-index:9999;background:#1E1606;border:1px solid #4A3510;border-radius:14px;padding:12px;color:#FFD27A;font:12.5px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 8px 30px #000a';
+  box.innerHTML = bad
+    ? '<b>⚠️ ROUTIA s\'ouvre dans ' + where + ' au lieu de Chrome.</b> La position et la connexion au tachy ne peuvent pas marcher comme ça.<br>' +
+      '<b>Solution :</b> Paramètres du téléphone › Applications › Choisir les applis par défaut › Appli de navigation › <b>Chrome</b>. Vérifie aussi que Chrome est à jour sur le Play Store. Puis désinstalle ROUTIA et réinstalle-la depuis le Play Store.'
+    : '<b>Diagnostic ROUTIA</b> : ROUTIA tourne bien dans Chrome.';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px';
+  const b1 = document.createElement('button'), b2 = document.createElement('button');
+  b1.textContent = '📋 Copier le diagnostic'; b2.textContent = 'Plus tard';
+  [b1, b2].forEach(b => b.style.cssText = 'flex:1;border-radius:10px;padding:8px;font:700 12px inherit;font-family:inherit;border:1px solid #4A3510;background:transparent;color:#FFD27A');
+  b1.style.background = '#FFAA00'; b1.style.color = '#000'; b1.style.border = 'none';
+  b1.onclick = async () => { const t = await report(); try { await navigator.clipboard.writeText(t); b1.textContent = '✅ Copié, envoie-le à ROUTIA'; } catch (e) { prompt('Copie ce texte :', t); } };
+  b2.onclick = () => { try { localStorage.setItem('routia_engine_skip', String(Date.now() + 3 * 86400000)); } catch (e) {} box.remove(); };
+  row.append(b1, b2); box.append(row);
+  const put = () => document.body.appendChild(box);
+  document.body ? put() : addEventListener('DOMContentLoaded', put);
+})();
+</script>
 </body>
 </html>

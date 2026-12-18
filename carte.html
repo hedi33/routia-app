@@ -74,7 +74,7 @@
   <div class="row"><button class="b-no" id="sp-cancel">Annuler</button><button class="b-ok" id="sp-ok">Valider ici</button></div>
 </div>
 <div class="fab" id="locate" title="Ma position">◎</div>
-<a class="route-fab" id="routeBtn" href="itineraire.html" aria-label="Calculer un itinéraire poids lourd"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFAA00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/><path d="M18 2.5l3 2.5-3 2.5"/></svg></i>ITINÉRAIRE PL</a>
+<a aria-label='Calculer un itinéraire poids lourd' class='route-fab' href='/itineraire' id='routeBtn'><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFAA00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/><path d="M18 2.5l3 2.5-3 2.5"/></svg></i>ITINÉRAIRE PL</a>
 <div class="status" id="status">Chargement de la carte…</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -188,7 +188,7 @@ async function loadAll(p){
 
 async function locate(first){
   const p = await R.position();
-  if (!p) { $('status').textContent = '📍 Active la localisation, ou déplace la carte puis « Chercher dans cette zone ».'; $('zone').style.display = 'block'; return; }
+  if (!p) { $('status').textContent = R.geoText() + ' En attendant, déplace la carte puis « Chercher dans cette zone ».'; $('zone').style.display = 'block'; return; }
   if (me) me.setLatLng([p.lat, p.lng]); else me = L.marker([p.lat, p.lng], { icon:L.divIcon({ className:'', html:'<div class="me"></div>', iconSize:[18,18], iconAnchor:[9,9] }), zIndexOffset:1000 }).addTo(map);
   map.setView([p.lat, p.lng], 11);
   if (first || !center || RoutiaTT.dist(center.lat, center.lng, p.lat, p.lng) > 5) loadAll(p);

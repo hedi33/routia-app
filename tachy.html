@@ -280,6 +280,21 @@
     </div>
   </section>
 
+  <!-- Carte conducteur -->
+  <section class="card" id="vCard">
+    <div class="label">Mes jours passés (carte conducteur)</div>
+    <p class="muted">Ta carte garde tes activités, même les jours sans ROUTIA. Récupère-les dans ton chrono.</p>
+    <p class="warn" id="cardBleHint">Importe le fichier de ta carte (.ddd), quel que soit ton tachygraphe. Ton entreprise ou un lecteur de carte peut te le donner.</p>
+    <button class="btn sec" id="btnCardFile">Importer un fichier .ddd</button>
+    <input type="file" id="cardFile" accept=".ddd,.DDD,.c1b,.C1B,.esm,application/octet-stream" hidden>
+    <div class="status" id="cardState" style="margin-top:12px" hidden></div>
+    <div id="cardPreview" hidden>
+      <div id="cardSummary" style="margin-top:12px"></div>
+      <button class="btn" id="btnCardImport">Ajouter à mon chrono</button>
+      <button class="link" id="btnCardSave">Garder le fichier .ddd</button>
+    </div>
+  </section>
+
   <!-- Explications -->
   <div class="label" style="margin:22px 4px 10px">Bon à savoir</div>
   <details>
@@ -290,6 +305,7 @@
         <li>Ton téléphone se connecte au tachygraphe en Bluetooth.</li>
         <li>La première fois, tu appaires le téléphone avec un <strong>code à 6 chiffres</strong> affiché sur les deux écrans. Ensuite, il est reconnu tout seul.</li>
         <li>ROUTIA lit tes temps et les affiche ici. Le tachygraphe reste maître : ROUTIA ne peut rien modifier.</li>
+        <li>La carte conducteur peut être importée en fichier .ddd pour récupérer les jours passés.</li>
       </ol>
     </div>
   </details>
@@ -304,7 +320,7 @@
   <details>
     <summary>Et mes données ?</summary>
     <div class="d-body">
-      <p>Tes temps restent <strong>sur ton téléphone</strong>. ROUTIA ne les envoie à personne, ni à ton employeur, ni à nos serveurs.</p>
+      <p>Ta carte et tes fichiers .ddd sont lus <strong>sur ton téléphone</strong> et ne sont pas envoyés. ROUTIA ne transmet rien à ton employeur. Si tu as un compte ROUTIA, seul le total des heures par jour du chrono est sauvegardé en ligne.</p>
       <p>C'est toi qui décides : sans ton accord sur le tachygraphe, il n'envoie aucune donnée personnelle. Tu peux retirer ton accord à tout moment depuis son menu.</p>
     </div>
   </details>
@@ -327,7 +343,6 @@
     <div class="d-body">
       <p>Journal technique des échanges avec le tachygraphe. En cas de problème, copie-le et envoie-le au support ROUTIA.</p>
       <div id="log"></div>
-      <button class="btn sec" id="btnProbe" style="margin-bottom:8px">🧪 Test avancé du tachygraphe (connecté, à l'arrêt)</button>
       <div class="btn-row">
         <button class="btn sec" id="btnCopy">Copier</button>
         <button class="btn sec" id="btnClear">Effacer</button>
@@ -345,6 +360,7 @@
 </div>
 
 <script src="rse.js"></script>
+<script src="card.js"></script>
 <script>
 /* =====================================================================
    ROUTIA — connexion au tachygraphe (interface ITS)
@@ -577,7 +593,7 @@ function onData(trtp, bytes){
   const d = decode(bytes);
   if (trtp === TRTP.personalTachData){
     $('consentBox').hidden = true;
-    if (d){ renderTimes(d); $('times').hidden = false; $('rawBox').hidden = true; }
+    if (d){ renderTimes(d); if (!S.demo && ACT[d.activity]) syncChrono({ mode1: d.activity, current: d.since }); $('times').hidden = false; $('rawBox').hidden = true; }
     else { $('times').hidden = true; $('rawBox').hidden = false; $('rawHex').textContent = hex(bytes); }
     stamp();
   } else if (trtp === TRTP.standardTachData) renderVehicle(d, bytes);
@@ -585,7 +601,25 @@ function onData(trtp, bytes){
 }
 
 const ACT = { drive:['🚛','Conduite'], work:['⚒️','Travail'], dispo:['⏳','Disponibilité'], rest:['😴','Repos'], null:['•', null], undefined:['•', null] };
+/* v10.9 : les compteurs du tachygraphe (en secondes) servent de base au chrono */
+function saveTotals(d){
+  if (S.demo || !syncOn()) return;
+  const sec = v => v == null ? null : v * 60;
+  try{ localStorage.setItem('routia_tachy_totals', JSON.stringify({ at: Date.now(), continuous: sec(d.continuous), day: sec(d.day), week: sec(d.week), fortnight: sec(d.fortnight) })); }catch{}
+}
+/* v10.20 : pendant un repos, certains tachys renvoient encore l'ancienne conduite continue :
+   au-delà de 45 min de pause, la conduite continue repart à zéro ; au-delà de 9h de repos, la journée aussi. */
+function adjustRest(d){
+  if (!d || d.activity !== 'rest' || d.since == null) return d;
+  const x = Object.assign({}, d, { resting: true });
+  if (d.since >= 45 && x.continuous != null) x.continuous = 0;
+  if (d.since >= 540 && x.day != null) x.day = 0;
+  return x;
+}
 function renderTimes(d){
+  d = adjustRest(d);
+  saveTotals(d);
+  if (!S.demo) try{ localStorage.setItem('routia_tachy_view', JSON.stringify({ at: Date.now(), d })); }catch{}
   const [ico, lbl] = ACT[d.activity] || ['•', d.activity];
   $('actIco').textContent = ico; $('actVal').textContent = lbl ?? '—'; $('actSince').textContent = d.since != null ? 'depuis ' + fmt(d.since) : '';
   const g = [
@@ -600,9 +634,15 @@ function renderTimes(d){
       <div class="bar"><i style="width:${p}%;background:${c}"></i></div><div class="g-left">Reste ${fmt(max - v)} · ${sub}</div></div>`;
   }).join('');
   if (d.continuous == null || d.day == null){ $('nextBox').hidden = true; return; }
+  $('nextBox').hidden = false;
+  if (d.resting){
+    if (d.since >= 540){ $('nextIco').textContent = '✅'; $('nextTitle').textContent = 'Repos journalier fait'; $('nextSub').textContent = 'Tu peux reprendre (11h de repos, ou 9h si repos réduit).'; }
+    else if (d.since >= 45){ $('nextIco').textContent = '✅'; $('nextTitle').textContent = 'Pause de 45 min faite'; $('nextSub').textContent = 'Ta conduite continue repart à zéro.'; }
+    else { $('nextIco').textContent = '☕'; $('nextTitle').textContent = 'Pause en cours'; $('nextSub').textContent = 'Encore ' + fmt(45 - d.since) + ' pour valider 45 min, vers ' + clock(45 - d.since) + ' (ou 30 min si tu as déjà fait 15 min).'; }
+    return;
+  }
   const dayLeft = d.shiftLeft != null ? d.shiftLeft : d.dayMax - d.day;
   const left = Math.min(270 - d.continuous, dayLeft);
-  $('nextBox').hidden = false;
   if (left <= 0){ $('nextIco').textContent = '🛑'; $('nextTitle').textContent = 'Arrête-toi maintenant'; $('nextSub').textContent = 'Limite de conduite atteinte.'; }
   else if (270 - d.continuous <= dayLeft){ $('nextIco').textContent = '☕'; $('nextTitle').textContent = 'Pause de 45 min dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left) + ' (ou 15 + 30 min)'; }
   else { $('nextIco').textContent = '🛏️'; $('nextTitle').textContent = 'Fin de conduite du jour dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left); }
@@ -638,6 +678,7 @@ function setAuto(on){
 }
 
 async function reset(msg, isErr){
+  try{ localStorage.removeItem('routia_tachy_view'); }catch{}
   postStatus(false);
   setTimeout(findKnown, 300);
   const t = S.transport; S.transport = null; S.ble = false; $('btnEvents').hidden = false;
@@ -664,7 +705,7 @@ const ITS = {
   download:'eef90782-55dd-4388-b80b-695aba7a69b5', vdo:'36ab9731-5701-489a-943a-5e16a9dd3183'
 };
 const DID = { vin:0xF190, time:0xF90B, moving:0xF905, mode1:0xF903, mode2:0xF904, card2:0xF90A, continuous:0xF923, breaks:0xF925,
-  current:0xF927, fortnight:0xF938, day:0xF99A, week:0xF99B, untilDailyRest:0xF99C, untilWeeklyRest:0xF9A1, shiftLeft:0xF9AF, weekLeft:0xF9B1 };
+  current:0xF927, fortnight:0xF938, day:0xF99A, week:0xF99B, untilDailyRest:0xF99C, endDailyRest:0xF997, untilWeeklyRest:0xF9A1, shiftLeft:0xF9AF, weekLeft:0xF9B1 };
 const DID_FAST = ['moving','mode1','mode2','card2','continuous','breaks','current'];
 const EXTRA_CREDITS = 7;   // + le crédit d'ouverture = 8 paquets d'avance
 const DID_ALL = Object.keys(DID).filter(k => k !== 'vin').concat('vin');
@@ -840,76 +881,6 @@ class BleItsTransport {
     if (r[0] === 0x7F) return { ok:false, code:r[2] };
     return { ok:false, code:-1 };
   }
-  /* Test avancé : propriétés des caractéristiques, écoute du service de téléchargement,
-     puis plusieurs variantes de message. Tout ce qui revient est noté dans le journal. */
-  async probe(){
-    this.probing = true;
-    try{ await this.probeRun(); } finally { this.probing = false; }
-  }
-  async probeRun(){
-    const props = c => ['read','write','writeWithoutResponse','notify','indicate','authenticatedSignedWrites','reliableWrite'].filter(k => c.properties && c.properties[k]).join('+') || '?';
-    log('in', 'TEST · FIFO diag : ' + props(this.fifo) + ' · crédits diag : ' + props(this.cred));
-    try{
-      const dl = await this.gatt.getPrimaryService(ITS.download);
-      for (const c of await dl.getCharacteristics()){
-        log('in', 'TEST · service téléchargement ' + c.uuid.slice(0, 8) + ' : ' + props(c));
-        if (c.properties.notify || c.properties.indicate){
-          c.addEventListener('characteristicvaluechanged', e => log('rx', '← [téléch. ' + c.uuid.slice(0, 4) + '] ' + hex(new Uint8Array(e.target.value.buffer))));
-          try{ await c.startNotifications(); }catch(e){ log('er', 'TEST · abonnement téléch. : ' + e.message); }
-        }
-      }
-    }catch(e){ log('er', 'TEST · service téléchargement : ' + e.message); }
-    /* v8.5 : services visibles, fiche d'identité (version du logiciel) et écoute de tous les canaux « indicate » */
-    try{ log('in', 'TEST · services visibles : ' + (await this.gatt.getPrimaryServices()).map(x => x.uuid.slice(0, 8)).join(', ')); }catch(e){ log('er', 'TEST · services : ' + e.message); }
-    try{
-      const di = await this.gatt.getPrimaryService('device_information');
-      const names = { 0x2a29:'fabricant', 0x2a24:'modèle', 0x2a25:'n° série', 0x2a27:'matériel', 0x2a26:'firmware', 0x2a28:'logiciel' };
-      for (const c of await di.getCharacteristics()){
-        const k = parseInt(c.uuid.slice(4, 8), 16);
-        try{ const v = new Uint8Array((await c.readValue()).buffer);
-          log('in', 'TEST · ' + (names[k] || c.uuid.slice(0, 8)) + ' : ' + (String.fromCharCode(...v).replace(/[^\x20-\x7E]/g, '').trim() || hex(v))); }
-        catch(e){ log('er', 'TEST · lecture ' + c.uuid.slice(0, 8) + ' : ' + e.message); }
-      }
-    }catch(e){ log('er', 'TEST · fiche d\'identité : ' + e.message); }
-    try{
-      const vs = await this.gatt.getPrimaryService(ITS.vdo);
-      for (const c of await vs.getCharacteristics()){
-        log('in', 'TEST · service VDO ' + c.uuid.slice(0, 8) + ' : ' + props(c));
-        if (c.properties.notify || c.properties.indicate){
-          c.addEventListener('characteristicvaluechanged', e => log('rx', '← [VDO ' + c.uuid.slice(0, 4) + '] ' + hex(new Uint8Array(e.target.value.buffer))));
-          try{ await c.startNotifications(); }catch(e){ log('er', 'TEST · abonnement VDO : ' + e.message); }
-        }
-      }
-    }catch(e){ log('in', 'TEST · pas de service VDO (normal sur Stoneridge)'); }
-    for (const c of await (this.svc.getCharacteristics ? this.svc.getCharacteristics() : Promise.resolve([])).catch(() => [])) log('in', 'TEST · service diag ' + c.uuid.slice(0, 8) + ' : ' + props(c));
-    const W = m => [1, 1, ...Kwp.wrap(m)];
-    const tries = [
-      ['KWP · StartCommunication (81)', [1, 1, ...Kwp.START], 1500],
-      ['KWP · Présence (3E 00)', W([0x3E, 0x00]), 1500],
-      ['KWP · VIN (22 F1 90)', W([0x22, 0xF1, 0x90]), 2000],
-      ['KWP · conduite continue (22 F9 23)', W([0x22, 0xF9, 0x23]), 2000],
-      ['KWP · activité (22 F9 03)', W([0x22, 0xF9, 0x03]), 2000],
-      ['Présence (3E 00)', [1, 1, 0x3E, 0x00]],
-      ['Session normale (10 01)', [1, 1, 0x10, 0x01]],
-      ['Session étendue (10 03)', [1, 1, 0x10, 0x03]],
-      ['VIN, en-tête 01 01', [1, 1, 0x22, 0xF1, 0x90]],
-      ['VIN, en-tête 01 00', [1, 0, 0x22, 0xF1, 0x90]],
-      ['VIN, en-tête 00 01', [0, 1, 0x22, 0xF1, 0x90]],
-      ['VIN, sans en-tête', [0x22, 0xF1, 0x90]],
-      ['VIN, longueur + message', [3, 0x22, 0xF1, 0x90]],
-    ];
-    this.answer = null;
-    for (const [name, bytes, wait] of tries){
-      log('in', 'TEST · ' + name);
-      await this.writeCredits(4); await sleep(400);
-      log('tx', '→ ' + hex(bytes));
-      try{ await this.fifo.writeValueWithoutResponse(Uint8Array.from(bytes)); }catch(e){ log('er', 'écriture : ' + e.message); }
-      await sleep(wait || 5000);
-    }
-    this.kwpLast = 0;
-    log('in', 'Attente de réponses tardives (15 s)…'); await sleep(15000);
-    log('in', 'TEST terminé : copie le journal et envoie-le.');
-  }
   async close(){ this.closing = true; clearInterval(this.kaTimer); try{ await this.writeCredits(0xFF); }catch{} try{ this.gatt?.disconnect(); }catch{} }
 }
 
@@ -919,11 +890,21 @@ async function connectBle(acceptAll, device = null){
   if (!navigator.bluetooth){ reset('Ce téléphone ne permet pas le Bluetooth dans le navigateur. Ouvre ROUTIA dans Chrome sur Android.', true); return; }
   S.demo = false; S.ble = true; S.paired = false; S.values = {};
   S.transport = new BleItsTransport(acceptAll, device);
-  S.transport.onClose = () => { if (S.transport) reset('Connexion au tachygraphe perdue', true); };
+  S.transport.onClose = () => {
+    if (!S.transport) return;
+    // v10.10 : pendant la lecture de la carte, certains tachygraphes coupent le suivi en direct : on se reconnecte tout seul à la fin
+    if (S.cardReading){ S.cardLost = true; log('in', 'Suivi en direct coupé par le tachygraphe pendant la lecture de la carte : reconnexion automatique à la fin.'); return; }
+    const lost = S.paired ? S.transport.dev : null;
+    reset('Connexion au tachygraphe perdue', true);
+    if (lost){ startReconnect(lost); if (document.hidden) tachyNotif('📡 Tachy déconnecté', 'Reviens sur ROUTIA : la connexion repart toute seule.'); }
+  };
   show('vConnecting'); connText(device ? 'Reconnexion à ' + (device.name || 'ton tachygraphe') + '…' : 'Choisis ton tachygraphe dans la liste…');
   try{
     await S.transport.open();
     S.paired = true; openDash(); $('btnEvents').hidden = true;
+    /* v10.16 : on retient que le chauffeur veut rester connecté (même si Android recharge l'appli) */
+    try{ localStorage.setItem('routia_tachy_auto', S.transport.dev?.name || '1'); }catch{}
+    tachyNotif(null);
     await pollBle(DID_ALL);
   }catch(e){
     if (e.name === 'NotFoundError'){ reset(null); return; }
@@ -932,6 +913,45 @@ async function connectBle(acceptAll, device = null){
     $('pairHelp').hidden = e.code !== 'nocredits' && e.code !== 'pairing';
   }
 }
+
+/* v10.10 : liaison coupée (appli en arrière-plan, tachy hors de portée) → on se reconnecte tout seul au même appareil */
+function startReconnect(dev){ S.lost = dev; S.tries = 0; clearTimeout(S.retryTimer); S.retryTimer = setTimeout(tryReconnect, 2000); }
+function stopReconnect(){ S.lost = null; clearTimeout(S.retryTimer); }
+/* v10.16 : notification sur l'écran (null = on retire la notification précédente) */
+async function tachyNotif(title, body){
+  try{
+    if (!('serviceWorker' in navigator) || Notification.permission !== 'granted') return;
+    const r = await navigator.serviceWorker.ready;
+    if (!title){ (await r.getNotifications({ tag:'routia-tachy-lost' })).forEach(n => n.close()); return; }
+    await r.showNotification(title, { body, tag:'routia-tachy-lost', icon:'icons/icon-192.png', badge:'icons/badge.png' });
+  }catch{}
+}
+/* v10.16 : appli rouverte (ou rechargée par Android) alors que le tachy était connecté : on se reconnecte tout seul */
+async function resumeTachy(){
+  let want = null; try{ want = localStorage.getItem('routia_tachy_auto'); }catch{}
+  if (!want || S.transport || S.lost || !navigator.bluetooth?.getDevices) return;
+  try{
+    const list = await navigator.bluetooth.getDevices();
+    const dev = list.find(d => d.name && d.name === want) || list.find(d => /^(DTCO|SE5000|Stoneridge)/i.test(d.name || ''));
+    if (dev){ log('in', 'Reprise de la connexion à ' + (dev.name || 'ton tachygraphe')); startReconnect(dev); }
+  }catch{}
+}
+async function tryReconnect(){
+  clearTimeout(S.retryTimer);
+  if (!S.lost || document.hidden || S.cardReading) return;          // au retour sur l'appli, visibilitychange relance
+  if (S.transport){ if (!S.paired) S.retryTimer = setTimeout(tryReconnect, 5000); return; }
+  if (S.tries >= 6) return;
+  S.tries++;
+  log('in', 'Reconnexion automatique (essai ' + S.tries + ')');
+  await connectBle(false, S.lost);
+  if (S.paired && S.transport) S.tries = 0; else if (S.lost) S.retryTimer = setTimeout(tryReconnect, 10000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (!S.transport && !S.lost) resumeTachy();
+  if (S.lost && !S.transport){ S.tries = 0; clearTimeout(S.retryTimer); S.retryTimer = setTimeout(tryReconnect, 500); }
+  else if (S.ble && S.paired) pollBle(DID_ALL);    // lecture immédiate au retour
+});
 
 async function pollBle(keys){
   const t = S.transport; if (!t || !S.ble || S.polling) return;
@@ -949,11 +969,17 @@ async function pollBleRun(t, keys){
   const reading = { mode1: Its.mode(v.mode1), moving: Its.bit(v.moving), continuous: m('continuous'), breaks: m('breaks'), current: m('current'),
     day: m('day'), week: m('week'), fortnight: m('fortnight'), untilDailyRest: m('untilDailyRest'), shiftLeft: m('shiftLeft'), weekLeft: m('weekLeft') };
   log('in', 'Lecture : ' + JSON.stringify(reading));
+  /* v10.21 : début de la journée (fin du dernier repos journalier, F997) et depuis quand ROUTIA suit le tachy */
+  let shiftStart = tachyStamp(v.endDailyRest), shiftApprox = false;
+  if (!shiftStart && reading.untilDailyRest != null){ shiftStart = Date.now() + reading.untilDailyRest * 60000 - 13 * 3600000; shiftApprox = true; }
+  if (!S.shiftLogged){ S.shiftLogged = true; log('in', 'Début de journée : ' + (shiftStart ? new Date(shiftStart).toLocaleString('fr-FR') + (shiftApprox ? ' (estimé)' : '') : 'inconnu') + (v.endDailyRest ? ' [' + hex(v.endDailyRest) + ']' : '')); }
+  let cov = null; try{ cov = JSON.parse(localStorage.getItem('routia_tachy_first')); }catch{}
+  if (!cov || cov.at < (shiftStart || new Date().setHours(0, 0, 0, 0))){ cov = { at: Date.now() }; try{ localStorage.setItem('routia_tachy_first', JSON.stringify(cov)); }catch{} }
   const noConsent = reading.mode1 == null && [0x22, 0x33].includes(refused.mode1);
   $('consentBox').hidden = !noConsent; $('times').hidden = noConsent; $('rawBox').hidden = true;
   if (!noConsent) renderTimes({ activity: reading.moving ? 'drive' : reading.mode1, since: reading.current, continuous: reading.continuous,
     day: reading.day, dayMax: reading.day != null && reading.day > 540 ? 600 : 540, week: reading.week, fortnight: reading.fortnight,
-    shiftLeft: reading.shiftLeft, untilDailyRest: reading.untilDailyRest, fromTacho: true });
+    shiftLeft: reading.shiftLeft, untilDailyRest: reading.untilDailyRest, shiftStart, shiftApprox, coveredFrom: cov.at, fromTacho: true });
   S.tachoTime = Its.time(v.time); S.vin = v.vin ? Its.vin(v.vin) : null;
   if (!noConsent) syncChrono(reading);
   stamp();
@@ -965,6 +991,15 @@ async function pollBleRun(t, keys){
 /* Le chrono de ROUTIA (accueil + onglet Chrono) suit l'activité lue sur le tachygraphe.
    Repos de moins de 3 h = pause ; au-delà, il devient un repos (même heure de début). */
 const syncOn = () => { try{ return localStorage.getItem('routia_tachy_sync') !== '0'; }catch{ return true; } };
+/* v10.21 : date envoyée par le tachy (6 octets comme l'heure, ou 4 octets en secondes depuis 1970) ; null si incohérente */
+function tachyStamp(v){
+  if (!v || !v.length) return null;
+  let ms = null;
+  if (v.length >= 6){ const d = Its.time(v); ms = d ? d.getTime() : null; }
+  else if (v.length === 4){ ms = (((v[0] << 24) >>> 0) + (v[1] << 16) + (v[2] << 8) + v[3]) * 1000; }
+  if (!ms || ms > Date.now() + 600000 || ms < Date.now() - 36 * 3600000) return null;
+  return ms;
+}
 function syncChrono(r){
   if (!window.RSE || !syncOn() || r.mode1 == null) return;
   try{ localStorage.setItem('routia_tachy_live', JSON.stringify(Date.now())); }catch{}
@@ -1034,16 +1069,17 @@ const hasSerial = 'serial' in navigator;
 if (!navigator.bluetooth){ $('unsupported').hidden = false; $('btnConnect').disabled = true; }
 show('vPrepare');
 findKnown();
+resumeTachy();
 if (inApp){ $('backLink').onclick = e => { e.preventDefault(); parent.postMessage({ type:'routia-tachy-back' }, location.origin); }; document.querySelector('.header').hidden = true; }
-$('btnConnect').onclick = () => { $('unsupported').hidden = true; $('pairHelp').hidden = true; connectBle(false); };
+$('btnConnect').onclick = () => { stopReconnect(); $('unsupported').hidden = true; $('pairHelp').hidden = true; connectBle(false); };
 $('btnDemo').onclick = () => { $('unsupported').hidden = hasSerial; connect(true); };
 $('btnNotFound').onclick = () => show('vWide');
 $('btnWideBack').onclick = () => show('vPrepare');
 $('btnWideClassic').onclick = () => { if (!hasSerial){ $('wideResult').hidden = false; $('wideResult').textContent = 'Ouvre ROUTIA dans Chrome sur Android pour cette recherche.'; return; } connect(false, true); };
 $('btnWideBle').onclick = () => connectBle(true);
 $('btnWideCopy').onclick = () => $('btnCopy').click();
-$('btnCancel').onclick = () => reset('Connexion annulée');
-$('btnDisconnect').onclick = () => reset('Déconnecté');
+$('btnCancel').onclick = () => { stopReconnect(); reset('Connexion annulée'); };
+$('btnDisconnect').onclick = () => { stopReconnect(); try{ localStorage.removeItem('routia_tachy_auto'); }catch{} reset('Déconnecté'); };
 $('btnRetry').onclick = () => { show('vConnecting'); requestData(TRTP.personalTachData); };
 $('btnRefresh').onclick = () => S.ble ? pollBle(DID_ALL) : requestData(TRTP.personalTachData);
 $('btnVehicle').onclick = () => {
@@ -1055,7 +1091,7 @@ $('btnVehicle').onclick = () => {
 $('btnEvents').onclick = () => requestData(TRTP.standardEventData);
 $('swAuto').onclick = () => setAuto(!$('swAuto').classList.contains('on'));
 $('swSync').classList.toggle('on', syncOn());
-$('swSync').onclick = () => { const on = !syncOn(); try{ localStorage.setItem('routia_tachy_sync', on ? '1' : '0'); if (!on) localStorage.removeItem('routia_tachy_live'); }catch{} $('swSync').classList.toggle('on', on); if (on && S.ble) pollBle(DID_FAST); };
+$('swSync').onclick = () => { const on = !syncOn(); try{ localStorage.setItem('routia_tachy_sync', on ? '1' : '0'); if (!on) localStorage.removeItem('routia_tachy_live'); localStorage.removeItem('routia_tachy_totals'); }catch{} $('swSync').classList.toggle('on', on); if (on && S.ble) pollBle(DID_FAST); };
 $('pin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnPin').click(); });
 $('btnPin').onclick = async () => {
@@ -1064,16 +1100,48 @@ $('btnPin').onclick = async () => {
   if (S.fails % 3 === 2 && !confirm('Dernier essai avant blocage. Envoyer ce code ?')) return;
   await send(SID.SendPIN, +$('optTrtp').value, [...p].map(c => $('optPinFmt').value === 'ascii' ? c.charCodeAt(0) : +c));
 };
-$('btnProbe').onclick = async () => {
-  if (!S.ble || !S.transport?.probe){ log('er', 'Connecte d\'abord ton tachygraphe, puis lance le test.'); return; }
-  setAuto(false); $('btnProbe').disabled = true; $('btnProbe').textContent = '🧪 Fin de la lecture en cours…';
-  while (S.polling) await sleep(300);
-  S.polling = true; $('btnProbe').textContent = '🧪 Test en cours (≈ 40 s)…';
-  try{ await S.transport.probe(); } finally { S.polling = false; $('btnProbe').disabled = false; $('btnProbe').textContent = '🧪 Test avancé du tachygraphe (connecté, à l\'arrêt)'; }
-};
 $('btnCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('log').innerText); log('in', 'Journal copié'); }catch{ log('er', 'Copie impossible'); } };
 $('btnClear').onclick = () => { $('log').textContent = ''; };
 if (new URLSearchParams(location.search).has('demo')) connect(true);
+/* ---------- Carte conducteur ---------- */
+let cardData = null;
+const cardState = (t, err) => { const e = $('cardState'); e.hidden = !t; e.textContent = t; e.style.color = err ? 'var(--red)' : ''; };
+function cardButtons(){
+    /* v10.24 : lecture de la carte par Bluetooth retirée : le DTCO la refuse au conducteur (code 34, carte entreprise exigée) */
+  $('cardBleHint').hidden = false;
+}
+setInterval(cardButtons, 1000);
+function cardShow(bytes, until){
+  const r = CARD.parse(bytes, { until });
+  cardData = { bytes, periods: r.periods };
+  const day = t => new Date(t).toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' });
+  const per = {};
+  r.periods.forEach(p => { const k = new Date(p.start).toDateString(); const d = per[k] ||= { t:p.start, drive:0, work:0, dispo:0, rest:0 }; d[p.mode] += (p.end - p.start) / 60000; });
+  const all = Object.values(per).filter(d => d.drive + d.work + d.dispo > 0).sort((a, b) => b.t - a.t);
+  $('cardSummary').innerHTML = `<p class="muted" style="margin-bottom:6px">Du ${day(r.from)} au ${day(r.to)} · ${all.length} jours d'activité. Vérifie les derniers :</p>` +
+    all.slice(0, 7).map(d => `<div class="kv"><span>${day(d.t)}</span><b>🚛 ${fmt(d.drive)} · ⚒️ ${fmt(d.work)} · ⏳ ${fmt(d.dispo)}</b></div>`).join('');
+  $('cardPreview').hidden = false; $('btnCardImport').disabled = false; $('btnCardImport').textContent = 'Ajouter à mon chrono';
+  cardState('');
+}
+$('btnCardFile').onclick = () => $('cardFile').click();
+$('cardFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('cardPreview').hidden = true;
+  try{ cardShow(new Uint8Array(await f.arrayBuffer())); }catch(err){ cardState(err.message, true); }
+};
+$('btnCardImport').onclick = () => {
+  if (!cardData?.periods) return;
+  const n = RSE.importCard(cardData.periods);
+  $('btnCardImport').disabled = true; $('btnCardImport').textContent = '✅ Ajouté';
+  cardState(n + ' jours mis à jour dans ton chrono.');
+};
+$('btnCardSave').onclick = () => {
+  if (!cardData?.bytes) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([cardData.bytes], { type:'application/octet-stream' }));
+  a.download = 'carte-' + new Date().toISOString().slice(0, 10) + '.ddd';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
 window.ROUTIA_TACHY = { Proto, DemoTransport, S, Its, ITS, DID };   // pour les tests
 </script>
 </body>

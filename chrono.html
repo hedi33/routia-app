@@ -144,6 +144,15 @@
     .psheet .acts .ok { background:var(--amber); color:#000; border-color:var(--amber); }
     .psheet .del { display:block; width:100%; margin-top:10px; background:none; border:1px solid #FF335555; color:#FF5577; border-radius:12px; padding:11px; font-size:12px; font-weight:700; }
     ::-webkit-scrollbar { width:3px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+    body.tachy-on .mode-bar, body.tachy-on #timerCard, body.tachy-on #autoCard { display:none !important; }
+    #tachyView .tv { background:var(--s1); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:10px; }
+    #tachyView .tv-row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+    #tachyView .tv-val { font-family:var(--mono); font-size:20px; font-weight:700; white-space:nowrap; }
+    #tachyView .tv-val small { font-size:11px; color:var(--textD); }
+    #tachyView .tv-bar { height:8px; background:var(--border); border-radius:4px; overflow:hidden; margin:8px 0 6px; }
+    #tachyView .tv-bar i { display:block; height:100%; }
+    #tachyView .tv-sub { font-size:12px; color:var(--textD); }
+    #tachyView .tv-wrap { margin:0; }
   </style>
 </head>
 <body>
@@ -152,6 +161,8 @@
     <div class="header-left"><div class="live-dot"></div><div class="logo">ROUT<span>IA</span></div></div>
     <div class="clock" id="clockDisplay">--:--:--</div>
   </div>
+
+  <div id="tachyView" hidden></div>
 
   <div class="mode-bar">
     <button class="mode-btn" id="btn-drive" onclick="setMode('drive')"><span class="m-icon">🚛</span><span class="m-lbl">CONDUITE</span></button>
@@ -573,6 +584,73 @@ function renderAuto(){
 
 render();
 setInterval(render, 1000);
+
+/* v10.9 : tachygraphe connecté (lu il y a moins de 2 min) → ses temps remplacent le chrono manuel */
+function renderTachy(){
+  let v = null; try { v = JSON.parse(localStorage.getItem('routia_tachy_view')); } catch {}
+  const on = !!(v && v.d && Date.now() - v.at < 120000);
+  document.body.classList.toggle('tachy-on', on);
+  $('tachyView').hidden = !on;
+  if (!on) return;
+  let d = v.d;
+  if (d.activity === 'rest' && d.since != null) { d = Object.assign({}, d, { resting: true }); if (d.since >= 45 && d.continuous != null) d.continuous = 0; if (d.since >= 540 && d.day != null) d.day = 0; }
+  const f = m => { m = Math.max(0, Math.round(m)); return Math.floor(m / 60) + 'h' + pad(m % 60); };
+  const hour = t => new Date(t).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+  const A = { drive:['🚛','Conduite'], work:['⚒️','Travail'], dispo:['⏳','Disponibilité'], rest:['😴','Repos'] }[d.activity] || ['•','—'];
+  let h = `<div class="tv"><div class="tv-sub">📡 TACHY CONNECTÉ · mis à jour à ${hour(v.at)}</div><div class="tv-row" style="margin-top:8px"><b style="font-size:18px">${A[0]} ${A[1]}</b><span class="tv-sub">${d.since != null ? 'depuis ' + f(d.since) : ''}</span></div></div>`;
+  [['Conduite continue', d.continuous, 270, 'avant la pause obligatoire de 45 min'],
+   ['Conduite du jour', d.day, d.dayMax, 'journée de ' + d.dayMax / 60 + ' h'],
+   ['Conduite de la semaine', d.week, 3360, 'maximum 56 h'],
+   ['Sur deux semaines', d.fortnight, 5400, 'maximum 90 h']].filter(g => g[1] != null).forEach(([n, x, max, sub]) => {
+    const p = Math.min(100, x / max * 100), c = p >= 95 ? '#FF3355' : p >= 80 ? '#FFAA00' : '#00E87A';
+    h += `<div class="tv"><div class="tv-row"><b>${n}</b><span class="tv-val" style="color:${c}">${f(x)} <small>/ ${f(max)}</small></span></div><div class="tv-bar"><i style="width:${p}%;background:${c}"></i></div><div class="tv-sub">Reste ${f(max - x)} · ${sub}</div></div>`;
+  });
+  /* v10.13 : temps de service, travail et repos (calculés par le chrono, qui suit le tachy) */
+  try {
+    const s = RSE.state(), W = RSE.shift(s), now = Date.now();
+    const line = (n, val, max, col, sub) => {
+      const p = max ? Math.min(100, val / max * 100) : 0;
+      return '<div class="tv"><div class="tv-row"><b>' + n + '</b><span class="tv-val" style="color:' + col + '">' + f(val) + (max ? ' <small>/ ' + f(max) + '</small>' : '') + '</span></div>' +
+        (max ? '<div class="tv-bar"><i style="width:' + p + '%;background:' + col + '"></i></div>' : '') + '<div class="tv-sub"' + (max ? '' : ' style="margin-top:4px"') + '>' + sub + '</div></div>';
+    };
+    if (W) {
+      const work = W.work / 60, run = W.run / 60, pause = W.pauseTot / 60, lim = W.night ? 600 : 720;
+      const stop6 = run >= 360 || (work >= 360 && pause < 30), soon6 = run >= 330 || (work >= 330 && pause < 30);
+      const col = stop6 || work >= lim ? '#FF3355' : soon6 || work >= lim - 60 ? '#FFAA00' : '#00E87A';
+      const sub = stop6 ? '🛑 6h de service : pause de 30 min obligatoire'
+        : soon6 ? '⚠️ Pause de 30 min dans ' + f(360 - Math.max(run, pause < 30 ? work : 0)) + ' (6h de service)'
+        : 'Reste ' + f(lim - work) + ' · ' + (W.night ? '10 h max (travail de nuit)' : '12 h max par jour') + ' · pauses ' + f(pause);
+      h += line('🧾 Temps de service', work, lim, col, sub);
+    }
+    /* v10.21 : ROUTIA connectée après le début de la journée : le travail d'avant n'a pas pu être recopié */
+    if (d.shiftStart && d.coveredFrom && d.coveredFrom - d.shiftStart > 10 * 60000)
+      h += '<div class="tv" style="border-color:#FFAA0066"><b>⚠️ Travail et service incomplets</b><div class="tv-sub" style="margin-top:4px">ROUTIA suit ton tachy depuis ' + hour(d.coveredFrom) + ', ta journée a commencé ' + (d.shiftApprox ? 'vers ' : 'à ') + hour(d.shiftStart) + ' : ce qui s\'est passé avant n\'est pas compté. Connecte ROUTIA dès ta prise de poste. Le tachy fait foi.</div></div>';
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    let wk = 0;
+    (s.sessions || []).forEach(x => { if (x.mode === 'work' && x.end > t0) wk += x.end - Math.max(x.start, t0); });
+    if (s.running && s.mode === 'work') wk += now - Math.max(RSE.liveStart(s), t0);
+    h += line('⚒️ Travail du jour', wk / 60000, 0, '#FF6B35', 'Chargement, déchargement, attente à quai… (compte dans le service)');
+    if (d.activity === 'rest' && d.since != null)
+      h += line('😴 Repos en cours', d.since, 660, d.since >= 660 ? '#00E87A' : '#00DFFF', d.since >= 660 ? 'Repos journalier de 11h fait ✅' : 'Reste ' + f(660 - d.since) + ' pour 11h de repos (9h si repos réduit) · fin vers ' + hour(v.at + (660 - d.since) * 60000));
+    else if (d.untilDailyRest != null)
+      h += line('😴 Repos journalier', d.untilDailyRest, 0, d.untilDailyRest <= 30 ? '#FF3355' : d.untilDailyRest <= 60 ? '#FFAA00' : '#00DFFF', 'À commencer dans ' + f(d.untilDailyRest) + ', vers ' + hour(v.at + d.untilDailyRest * 60000));
+    else if (W) {
+      const left = (W.start + 13 * 3600000 - now) / 60000;
+      h += line('😴 Repos journalier', Math.max(0, left), 0, left <= 30 ? '#FF3355' : left <= 60 ? '#FFAA00' : '#00DFFF', 'À commencer avant ' + hour(W.start + 13 * 3600000) + ' (amplitude de 13h)');
+    }
+  } catch (e) {}
+  if (d.resting) {
+    const s = d.since || 0;
+    h += `<div class="tv" style="border-color:#00E87A66"><b>${s >= 540 ? '✅ Repos journalier fait' : s >= 45 ? '✅ Pause de 45 min faite' : '☕ Pause en cours'}</b><div class="tv-sub">${s >= 540 ? 'Tu peux reprendre (11h de repos, ou 9h si repos réduit).' : s >= 45 ? 'Ta conduite continue repart à zéro.' : 'Encore ' + f(45 - s) + ' pour valider 45 min, vers ' + hour(v.at + (45 - s) * 60000)}</div></div>`;
+  } else if (d.continuous != null && d.day != null) {
+    const dayLeft = d.shiftLeft != null ? d.shiftLeft : d.dayMax - d.day, pause = 270 - d.continuous, left = Math.min(pause, dayLeft);
+    h += `<div class="tv" style="border-color:#FFAA0066"><b>${left <= 0 ? '🛑 Arrête-toi maintenant' : pause <= dayLeft ? '☕ Pause de 45 min dans ' + f(left) : '🛏️ Fin de conduite du jour dans ' + f(left)}</b>${left > 0 ? `<div class="tv-sub">Vers ${hour(v.at + left * 60000)}</div>` : ''}</div>`;
+  }
+  $('tachyView').innerHTML = '<div class="tv-wrap">' + h + '</div>';
+}
+renderTachy();
+setInterval(renderTachy, 1000);
+window.addEventListener('storage', renderTachy);
 
 /* v8.8 : Mon mois — totaux du mois pour comparer avec la fiche de paie */
 const fmtH = s => Math.floor(s / 3600) + 'h' + pad(Math.floor(s % 3600 / 60));

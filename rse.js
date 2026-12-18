@@ -131,6 +131,16 @@ window.RSE = (() => {
     });
     s.continuous = cont;
     s.split15 = split;
+    /* journées venues du compte (faites sur un autre appareil ou l'appli web) : le plus rempli gagne */
+    const sum = v => (v.d || 0) + (v.w || 0) + (v.a || 0) + (v.x || 0);
+    const lim = dayKey(new Date(Date.now() - 21 * 86400000));
+    Object.keys(s.acc || {}).forEach(k => {
+      const v = s.acc[k];
+      if (k < lim) return delete s.acc[k];
+      if (!s.mon[k] || sum(v) > sum(s.mon[k])) s.mon[k] = v;
+      s.days[k] = Math.max(s.days[k] || 0, v.d || 0);
+      s.svc[k] = Math.max(s.svc[k] || 0, sum(v));
+    });
   }
 
   /* Nouvelle session (app rouverte) : le segment en cours est remis à zéro.
@@ -187,6 +197,7 @@ window.RSE = (() => {
         const tt = v => (v.d || 0) + (v.w || 0) + (v.a || 0) + (v.x || 0);
         s.mon = s.mon || {};
         Object.keys(ib).forEach(k => { if (k >= monLimit && (!s.mon[k] || tt(ib[k]) > tt(s.mon[k]))) s.mon[k] = ib[k]; });
+        s.acc = Object.assign(s.acc || {}, ib);
         localStorage.removeItem('routia_mon_inbox');
       }
     } catch {}
@@ -298,6 +309,12 @@ window.RSE = (() => {
       s.mode = mode; s.startedAt = at; s.accum = 0; s.running = true; s.src = src || 'auto';
       save(s); return s;
     },
+    /* Natif : arrête le chrono à une heure passée (camion coupé, tachygraphe hors ligne) */
+    stopAt(at) {
+      const s = load();
+      if (s.running && s.startedAt) { bank(s, Math.min(Math.max(at, liveStart(s)), Date.now())); save(s); }
+      return s;
+    },
     /* Change le type du segment en cours sans toucher à son heure de début */
     convertCurrent(mode) {
       const s = load();
@@ -391,23 +408,102 @@ window.RSE = (() => {
         week_days.push(v); week += v;
         prev += s.days[dayKey(new Date(monday.getTime() - (7 - i) * 86400000))] || 0;
       }
+      /* v10.9 : compteurs lus sur le tachygraphe aujourd'hui = base ; on n'ajoute que la conduite faite depuis la lecture */
+      let tc = null;
+      try { tc = JSON.parse(localStorage.getItem('routia_tachy_totals')); } catch {}
+      if (tc && !(tc.at <= Date.now() && dayKey(new Date(tc.at)) === today())) tc = null;
+      let after = 0, broke = false;
+      if (tc) {
+        const L = (s.sessions || []).map(x => ({ mode: x.mode, start: x.start, end: x.end }));
+        if (s.running && s.startedAt) L.push({ mode: s.mode, start: liveStart(s), end: Date.now() });
+        L.filter(x => x.end > tc.at).forEach(x => {
+          if (x.mode === 'drive') after += (x.end - Math.max(x.start, tc.at)) / 1000;
+          else if ((x.mode === 'pause' || x.mode === 'rest') && x.end - x.start >= 45 * 60000) broke = true;
+        });
+        after = Math.round(after);
+        if (tc.day != null) { week += tc.day + after - week_days[dow]; week_days[dow] = tc.day + after; }
+        if (tc.week != null) week = tc.week + after;
+        if (tc.fortnight != null) prev = Math.max(0, tc.fortnight + after - week);
+      }
       /* Extension à 10h : autorisée 2 fois par semaine (lundi → dimanche).
          Un jour déjà passé de la semaine avec plus de 9h de conduite compte comme une extension. */
       const NINE = 9*3600, TEN = 10*3600;
       const extUsedBefore = week_days.slice(0, dow).filter(v => v > NINE).length;
       const extLeft = Math.max(0, 2 - extUsedBefore);           // extensions encore possibles (aujourd'hui compris)
-      const dailyNow = (s.days[today()] || 0) + drv;
+      const dailyNow = tc && tc.day != null ? tc.day + after : (s.days[today()] || 0) + drv;
       const extToday = dailyNow > NINE && extLeft > 0;           // aujourd'hui est en extension
       return {
         dailyMax: extToday ? TEN : NINE,
         extLeft, extToday,
-        continuous: s.continuous + drv,
-        daily: (s.days[today()] || 0) + drv,
+        continuous: tc && tc.continuous != null && !broke ? tc.continuous + after : s.continuous + drv,
+        daily: dailyNow,
         weekly: week,
         biweekly: week + prev,
         pauseToday: (s.pauseToday[today()] || 0) + (s.mode === 'pause' ? d : 0),
         weekDays: week_days, todayIdx: dow,
       };
+    },
+    /* v10.4 : activités lues sur la carte conducteur. La carte fait foi sur les jours qu'elle couvre.
+       list = [{ mode:'drive'|'work'|'dispo'|'rest', start, end }] (ms). Renvoie le nombre de jours mis à jour. */
+    importCard(list) {
+      const s = load(), t0 = midnight(), now = Date.now();
+      const clean = list.filter(x => MODES[x.mode] && x.end > x.start && x.start < now)
+        .map(x => ({ mode: x.mode === 'rest' && x.end - x.start < 3 * 3600000 ? 'pause' : x.mode, start: x.start, end: Math.min(x.end, now) }))
+        .sort((a, b) => a.start - b.start);
+      if (!clean.length) return 0;
+      const from = clean[0].start, to = clean[clean.length - 1].end;
+      const midnightOf = t => { const d = new Date(t); d.setHours(0,0,0,0); return d; };
+      s.mon = s.mon || {}; s.svc = s.svc || {}; s.days = s.days || {};
+      const limit = dayKey(new Date(now - 21 * 86400000));
+      let n = 0;
+      for (const d = midnightOf(from); d.getTime() < t0; d.setDate(d.getDate() + 1)) {
+        const a = d.getTime(), nx = new Date(d); nx.setDate(nx.getDate() + 1);
+        const b = nx.getTime(), r = { d:0, w:0, a:0 }, K = { drive:'d', work:'w', dispo:'a' };
+        let known = 0;
+        clean.forEach(x => { const o = Math.min(x.end, b) - Math.max(x.start, a); if (o <= 0) return; known += o; if (K[x.mode]) r[K[x.mode]] += o / 1000; });
+        if (!known) continue;
+        const k = dayKey(d), sv = Math.round(r.d + r.w + r.a);
+        /* journée incomplète sur la carte (carte retirée, début ou fin d'historique) : on ne réduit pas ce qui est déjà noté */
+        const old = s.mon[k], oldT = old ? old.d + old.w + old.a + (old.x || 0) : 0;
+        if (known < b - a - 60000 && oldT > sv) continue;
+        s.mon[k] = { d: Math.round(r.d), w: Math.round(r.w), a: Math.round(r.a) };
+        if (k >= limit) { s.days[k] = s.mon[k].d; s.svc[k] = sv; }
+        n++;
+      }
+      /* Périodes récentes : la carte remplace ce qui est noté aux mêmes heures ; les trous de la carte ne touchent à rien */
+      const cut = (arr) => clean.reduce((list, c) => {
+        const out = [];
+        list.forEach(x => {
+          if (x.end <= c.start || x.start >= c.end) { out.push(x); return; }
+          if (x.start < c.start) out.push(Object.assign({}, x, { id: newId(), end: c.start }));
+          if (x.end > c.end) out.push(Object.assign({}, x, { id: newId(), start: c.end }));
+        });
+        return out;
+      }, arr);
+      const h48 = now - 48 * 3600000;
+      s.hist = cut(s.hist || []).concat(clean.filter(x => x.start < t0 && x.end > h48).map(x => ({ mode: x.mode, start: x.start, end: Math.min(x.end, t0) })))
+        .filter(x => x.end > h48 && x.end > x.start).sort((a, b) => a.start - b.start);
+      s.sessions = cut(s.sessions).map(norm);
+      clean.filter(x => x.end > t0).forEach(x => pushSession(s, x.mode, Math.max(x.start, t0), x.end, { src:'carte' }));
+      if (s.running && s.startedAt && liveStart(s) < to) { s.startedAt = Math.min(to, now); s.accum = 0; }
+      /* Conduite continue héritée d'avant minuit */
+      if (from < t0) {
+        let cont = 0, split = false, prev = from;
+        clean.filter(x => x.start < t0).forEach(x => {
+          const d = (Math.min(x.end, t0) - x.start) / 1000;
+          if (x.start - prev >= 45 * 60000) { cont = 0; split = false; }
+          prev = Math.min(x.end, t0);
+          if (x.mode === 'drive') cont += d;
+          else if (x.mode === 'rest' || x.mode === 'pause') {
+            if (x.mode === 'rest' || d >= 45*60 || (split && d >= 30*60)) { cont = 0; split = false; }
+            else if (d >= 15*60) split = true;
+          }
+        });
+        s.base = { day: today(), cont: Math.round(cont), split };
+      }
+      if (to > t0) n++;
+      sortSessions(s); rebuild(s); save(s);
+      return n;
     },
     init,
   };

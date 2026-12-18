@@ -132,7 +132,7 @@ async function showCompact(){
 
 async function load(){
   pos = await R.position();
-  if (!pos) { $('where').textContent = 'GPS désactivé'; $('list').innerHTML = '<div class="msg">📍 Active la localisation pour trouver les services autour de toi.</div>'; return; }
+  if (!pos) { $('where').textContent = 'GPS désactivé'; $('list').innerHTML = R.geoMsg('Les services autour de toi apparaîtront dès que ta position sera trouvée.'); return; }
   $('where').textContent = pos.src === 'gps' ? '📍 Autour de toi' : pos.src === 'city' ? '📍 ' + pos.name : '📍 Dernière position';
   if (!RoutiaTT.hasKey() && !RoutiaSpots.enabled()) {
     $('list').innerHTML = `<div class="msg">${R.NO_KEY_MSG}</div>`;
