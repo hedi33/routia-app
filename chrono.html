@@ -237,6 +237,11 @@
       <select id="svcCat" onchange="RSE.setSvcCat(this.value);render()" style="flex:1;background:#0C1220;color:#E4EBF8;border:1px solid #1A2840;border-radius:8px;padding:6px;font-size:12px">
         <option value="56">56h · Longue distance (grand routier)</option><option value="52">52h · Courte distance</option><option value="48">48h · Messagerie</option></select></div></div>
   <div class="section-card"><div class="section-title">📅 SEMAINE EN COURS</div><div class="week-cols" id="weekCols"></div></div>
+  <div class="section-card" id="infrCard">
+    <div class="section-title">🚨 INFRACTIONS</div>
+    <div id="infrBody"></div>
+    <div style="font-size:10.5px;color:#3A4D6A;margin-top:10px;line-height:1.4">Détectées d'après les temps suivis dans ROUTIA : conduite continue, journée, semaine et deux semaines. Repos journaliers et hebdomadaires : à venir. Aide au suivi, le chronotachygraphe fait foi.</div>
+  </div>
   <div class="section-card" id="monthCard">
     <div class="sessions-header"><div class="section-title" style="margin-bottom:0">🗓️ MON MOIS</div>
       <select id="monthSel" onchange="renderMonth()" style="background:#0C1220;color:#E4EBF8;border:1px solid #1A2840;border-radius:8px;padding:5px 6px;font-size:12px"></select></div>
@@ -265,6 +270,7 @@
 </div>
 
 <script src="rse.js"></script>
+<script src="infractions.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const { MODES, pad } = RSE;
@@ -682,6 +688,31 @@ function renderMonth(){
   } else h += '<div class="no-sessions" style="margin-top:8px">Pas encore de temps enregistré ce mois-ci</div>';
   $('monthBody').innerHTML = h;
 }
+/* v10.27 : Infractions — marges en direct + dépassements détectés (affichage seul) */
+let infrAll = false;
+function renderInfr(){
+  try {
+    const s = RSE.state(), T = RSE.totals(s), list = INFR.list(s), f = INFR.fh;
+    const col = (rest, warn) => rest <= 0 ? '#FF3355' : rest <= warn ? '#FFAA00' : '#00E87A';
+    const tile = (lbl, val, c) => `<div style="background:#080C14;border:1px solid #1A2840;border-radius:12px;padding:9px 10px"><div style="font-size:10px;color:#8A9BBE">${lbl}</div><div style="font-family:'Courier New',monospace;font-size:16px;font-weight:800;color:${c};margin-top:3px">${val}</div></div>`;
+    const rc = 270 * 60 - T.continuous, rd = T.dailyMax - T.daily, rw = 56 * 3600 - T.weekly, rf = 90 * 3600 - T.biweekly;
+    let h = '<div style="font-size:11px;color:#8A9BBE;margin-bottom:6px">MARGES MAINTENANT</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      + tile('Conduite continue', 'reste ' + f(rc), col(rc, 1800)) + tile('Aujourd\'hui', 'reste ' + f(rd), col(rd, 3600))
+      + tile('Semaine', 'reste ' + f(rw), col(rw, 7200)) + tile('Deux semaines', 'reste ' + f(rf), col(rf, 7200))
+      + tile('Journées à 10 h permises cette semaine', T.extLeft + ' restante' + (T.extLeft > 1 ? 's' : '') + ' sur 2', T.extLeft > 0 ? '#00E87A' : '#FFAA00').replace('<div style="background', '<div style="grid-column:1/-1;background') + '</div>';
+    const hasData = Object.keys(s.mon || {}).length || (s.sessions || []).length || s.running;
+    h += '<div style="margin-top:12px;font-size:12.5px;font-weight:700;color:' + (list.length ? '#FF3355' : '#00E87A') + '">'
+      + (list.length ? '⚠️ ' + list.length + ' dépassement' + (list.length > 1 ? 's' : '') + ' détecté' + (list.length > 1 ? 's' : '') + ' sur les ' + INFR.WEEKS + ' dernières semaines'
+        : hasData ? '✅ Aucun dépassement détecté sur les ' + INFR.WEEKS + ' dernières semaines' : 'Les dépassements s\'afficheront ici dès que des temps sont enregistrés') + '</div>';
+    h += list.slice(0, infrAll ? 100 : 5).map(x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid #111928"><div><b style="font-size:12.5px;color:#E4EBF8">${x.title}</b><div style="font-size:11px;color:#8A9BBE;margin-top:2px">${x.detail}</div></div><b style="color:#FF3355;font-size:12.5px;white-space:nowrap">+${INFR.fx(x.value)}</b></div>`).join('');
+    if (list.length > 5) h += `<button onclick="infrAll=!infrAll;renderInfr()" style="margin-top:10px;width:100%;background:transparent;border:1px solid #1A2840;border-radius:10px;padding:8px;color:#E4EBF8;font-size:12px">${infrAll ? 'Masquer ▴' : 'Voir tout (' + list.length + ') ▾'}</button>`;
+    $('infrBody').innerHTML = h;
+  } catch (e) { const c = $('infrCard'); if (c) c.hidden = true; }
+}
+renderInfr();
+setInterval(renderInfr, 30000);
+window.addEventListener('storage', renderInfr);
+document.addEventListener('visibilitychange', renderInfr);
 renderMonth();
 setInterval(renderMonth, 30000);
 window.addEventListener('storage', renderMonth);
