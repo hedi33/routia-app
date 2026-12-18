@@ -16,7 +16,7 @@
 
 const MAX_MESSAGES = 12;
 const MAX_CHARS    = 4000;
-const MAX_TOKENS   = 1024;
+const MAX_TOKENS   = 1400;
 const RATE_LIMIT   = 20;     // questions IA par minute et par IP
 const SPOT_LIMIT   = 15;     // signalements / votes par heure et par IP
 const hits = new Map();
@@ -162,16 +162,56 @@ async function ai(request, env, headers, ip) {
   if (limited('ai:' + ip, RATE_LIMIT, 60000)) return json({ error: 'Trop de questions, patiente une minute' }, 429, headers);
   if (await overQuota(request, env, 'ai', AI_DAILY)) return json({ error: 'Tu as atteint la limite de questions IA pour aujourd\'hui. Elle se renouvelle demain.' }, 429, headers);
   let body; try { body = await request.json(); } catch { return json({ error: 'Requête invalide' }, 400, headers); }
-  const system = String(body.system || '').slice(0, 10000);
+  const system = String(body.system || '').slice(0, 16000);
+  /* v10.31 : la partie fixe du message système (début) est mise en cache chez Anthropic ; le contexte du chauffeur (fin) change à chaque question */
+  const sl = Number.isInteger(body.sys_static_len) ? Math.max(0, Math.min(body.sys_static_len, system.length)) : 0;
+  const sysBlocks = sl >= 1500
+    ? [{ type: 'text', text: system.slice(0, sl), cache_control: { type: 'ephemeral' } }, ...(system.length > sl ? [{ type: 'text', text: system.slice(sl) }] : [])]
+    : system;
   const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-MAX_MESSAGES)
     .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .map(m => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) }));
   if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Aucune question reçue' }, 400, headers);
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: env.MODEL || 'claude-sonnet-5-5', max_tokens: MAX_TOKENS, system, messages }),
-  });
+  const payload = { model: env.MODEL || 'claude-sonnet-5-5', max_tokens: MAX_TOKENS, system: sysBlocks, messages };
+  const hdr = { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
+
+  /* Réponse en continu (flux SSE) : l'appli affiche le texte au fur et à mesure */
+  if (body.stream === true) {
+    const up = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: hdr, body: JSON.stringify({ ...payload, stream: true }) });
+    if (!up.ok || !up.body) {
+      const d = await up.json().catch(() => ({}));
+      return json({ error: d?.error?.message || `Erreur ${up.status}` }, up.status === 429 ? 429 : 502, headers);
+    }
+    const enc = new TextEncoder(), dec = new TextDecoder();
+    const { readable, writable } = new TransformStream();
+    const wr = writable.getWriter();
+    (async () => {
+      let buf = '';
+      try {
+        const rd = up.body.getReader();
+        for (;;) {
+          const { value, done } = await rd.read(); if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+            const ev = buf.slice(0, i); buf = buf.slice(i + 2);
+            for (const ln of ev.split('\n')) {
+              if (!ln.startsWith('data:')) continue;
+              try {
+                const j = JSON.parse(ln.slice(5).trim());
+                if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta' && j.delta.text) await wr.write(enc.encode('data: ' + JSON.stringify({ t: j.delta.text }) + '\n\n'));
+                else if (j.type === 'error') await wr.write(enc.encode('data: ' + JSON.stringify({ error: (j.error && j.error.message) || 'Erreur' }) + '\n\n'));
+              } catch {}
+            }
+          }
+        }
+        await wr.write(enc.encode('data: [DONE]\n\n'));
+      } catch { try { await wr.write(enc.encode('data: ' + JSON.stringify({ error: 'Flux interrompu' }) + '\n\n')); } catch {} }
+      try { await wr.close(); } catch {}
+    })();
+    return new Response(readable, { status: 200, headers: { ...headers, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' } });
+  }
+
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: hdr, body: JSON.stringify(payload) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) return json({ error: data?.error?.message || `Erreur ${r.status}` }, r.status === 429 ? 429 : 502, headers);
   const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();

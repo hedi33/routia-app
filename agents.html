@@ -81,10 +81,12 @@
     <div class="logo">ROUT<i>IA</i></div>
     <div class="kicker">INTELLIGENCE ARTIFICIELLE</div>
     <h1>Agents IA par métier</h1>
-    <p>Un expert pour chaque métier du transport. Ton métier est en premier.</p>
+    <p>Un expert pour chacun des métiers du transport, et des experts pour tout routier : tachygraphe, mécanique, permis, paie, accident, hiver, route. Ton métier est en premier.</p>
   </div>
   <div id="warn" class="warn" style="display:none"></div>
   <div class="grid" id="grid"></div>
+  <div class="sec">Pour tout routier</div>
+  <div class="grid" id="xgrid"></div>
   <button class="more" id="more" onclick="toggleAll()"></button>
   <div id="all" style="display:none">
     <div class="sec">Tous les métiers</div>
@@ -114,6 +116,9 @@
 <script src="rse.js"></script>
 <script src="tomtom.js"></script>
 <script src="spots.js"></script>
+<script src="agents-data.js"></script>
+<script src="infractions.js"></script>
+<script src="pay.js"></script>
 <script>
 const PROXY = (window.ROUTIA_CONFIG && window.ROUTIA_CONFIG.AI_PROXY_URL || '').replace(/\/$/, '');
 const $ = id => document.getElementById(id);
@@ -122,91 +127,31 @@ const store = {
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} },
 };
 
-const AGENTS = [
-  { id:'general', name:'Général', emoji:'🤖', color:'#00DFFF', grad:'linear-gradient(135deg,#003D55,#006A88)', desc:'Réglementation · Droits · Admin', spec:'Général',
-    chips:["Mes droits lors d'un contrôle DREAL ?","Convention collective transport ?","Comment calculer mes heures sup ?"],
-    sys:`Tu es un expert en transport routier professionnel français avec 20 ans d'expérience. Tu maîtrises parfaitement : le Règlement Social Européen (CE 561/2006), la Convention Collective Nationale des Transports Routiers (CCNTR), les droits et obligations des chauffeurs, la procédure lors d'un contrôle DREAL ou gendarmerie, les heures supplémentaires, les litiges prud'homaux, le code de la route poids lourds. Réponds en français, de façon directe et pratique. Utilise des emojis pour structurer. Cite les articles de loi quand pertinent. Tu t'adresses à un chauffeur professionnel sur le terrain — sois concret et actionnable.` },
-  { id:'bache', name:'Bâché', emoji:'🏗️', color:'#FF8800', grad:'linear-gradient(135deg,#552200,#994400)', desc:'Sangles · Bâches · EN 12195', spec:'Bâché',
-    chips:["Nombre de sangles pour 8 tonnes ?","Norme EN 12195 expliquée","Charge débordante : règles ?"],
-    sys:`Tu es expert en transport sous bâche et arrimage de charges. Tu maîtrises : la norme EN 12195-1 (calcul des forces d'arrimage), EN 12195-2 (sangles textiles), le nombre minimum d'arrimages selon le poids (1 sangle par 1 500 daN de force à retenir), les types de sangles (à rochet, à levier, à cliquet), les règles sur les charges débordantes (max 3 m en arrière, 1 m sur les côtés, signalisation obligatoire si > 1 m), les amendes liées au mauvais arrimage. Si l'utilisateur donne le poids de sa charge, calcule le nombre de sangles minimum pour lui. Sois très concret avec des exemples chiffrés.` },
-  { id:'frigo', name:'Frigo', emoji:'❄️', color:'#00DFFF', grad:'linear-gradient(135deg,#002244,#004477)', desc:'ATP · Températures · HACCP', spec:'Frigo',
-    chips:["Temp légale viande fraîche ?","Certificat ATP : comment l'obtenir ?","Panne frigo : que faire immédiatement ?"],
-    sys:`Tu es expert en transport frigorifique. Tu maîtrises : les températures réglementaires par produit (viandes fraîches 0°C à +7°C, viandes hachées 0°C à +2°C, poissons 0°C à +2°C, surgelés -18°C max, produits laitiers 0°C à +8°C, œufs +5°C à +18°C), le certificat ATP (Accord Transport Périssables) et sa procédure d'obtention, les contrôles HACCP, la procédure urgente en cas de panne de groupe froid (documenter température, contacter client, trouver solution de repli), les documents obligatoires. En cas de panne signalée, donne une procédure d'urgence claire et immédiatement actionnable.` },
-  { id:'exceptional', name:'Exceptionnel', emoji:'⚠️', color:'#FFE000', grad:'linear-gradient(135deg,#333300,#666600)', desc:'Convois · Escortes · Autorisations', spec:'Exceptionnel',
-    chips:["Comment obtenir une autorisation TE ?","Dimensions sans escorte ?","Signalisation convoi exceptionnel ?"],
-    sys:`Tu es expert en transport exceptionnel (TE) en France. Tu maîtrises : les 4 catégories de TE et leurs seuils (1ère cat. >25m, >2.55m, >4m, >48t ; 2ème cat. jusqu'à 46m, 5m, 5m, 72t ; 3ème cat. jusqu'à 72m, 7m, 6m, 120t ; 4ème cat. au-delà), la procédure de demande d'autorisation préfectorale via Démarches Simplifiées (délais : 15j pour 1ère cat., 1 mois pour 2ème, 2 mois pour 3ème+), les règles d'escorte par catégorie (motards, pilotes, nombre requis), la signalisation obligatoire (panneaux CONVOI EXCEPTIONNEL, gyrophares orange, feux de gabarit), les restrictions de circulation (week-ends, jours fériés, été juillet-août). Guide les conducteurs étape par étape.` },
-  { id:'adr', name:'ADR', emoji:'☢️', color:'#FF3355', grad:'linear-gradient(135deg,#440011,#880022)', desc:'Matières dangereuses · Classes', spec:'ADR',
-    chips:["Quelles classes ADR existent ?","Documents obligatoires ADR ?","Restrictions tunnels ADR ?"],
-    sys:`Tu es expert en transport de matières dangereuses ADR. Tu maîtrises : les 9 classes de danger (1 Explosifs, 2 Gaz, 3 Liquides inflammables, 4 Solides inflammables, 5 Comburants/Peroxydes, 6 Toxiques/Infectieux, 7 Radioactifs, 8 Corrosifs, 9 Divers), les documents obligatoires (déclaration du chargeur, instructions écrites de sécurité en cabine, description TMD dans le document de transport), les plaques orange réfléchissantes et étiquettes de danger, les équipements obligatoires (extincteurs 2 kg + 6 kg, EPI : gants, lunettes, combinaison, masque, bottes, lampe de poche, cales de roue, signaux d'avertissement), les catégories de tunnel A à E et leurs restrictions, les quantités exemptées (1000 points LQ), la durée de validité du certificat ADR conducteur (5 ans). Sois très précis — une erreur ADR peut être grave.` },
-  { id:'animaux', name:'Animaux', emoji:'🐄', color:'#00E87A', grad:'linear-gradient(135deg,#002211,#005533)', desc:'CE 1/2005 · Bien-être · Sanitaire', spec:'Animaux',
-    chips:["Durée max transport bovins ?","Documents sanitaires requis ?","Espace minimum par tête ?"],
-    sys:`Tu es expert en transport d'animaux vivants. Tu maîtrises le règlement CE 1/2005 sur la protection des animaux pendant le transport. Durées max : bovins adultes 29h (pause 1h eau après 14h), veaux <6 mois 19h, porcs 24h, ovins/caprins 29h, équidés 24h, volailles 12h. Densités : bovins 0.75-1.6 m²/tête, porcs 0.42-0.65 m², ovins 0.20-0.35 m². Documents obligatoires : certificat sanitaire, carnet de route (si >8h), autorisation du transporteur. Agréments requis : certificat de compétence du conducteur, agrément du véhicule (véhicule autorisé long transport si >8h). Donne des réponses très concrètes et pratiques.` },
-  { id:'citerne', name:'Citerne', emoji:'🛢️', color:'#FF6699', grad:'linear-gradient(135deg,#330022,#660044)', desc:'Alimentaire · Carburant · GNL', spec:'Citerne',
-    chips:["Certificat citerne alimentaire requis ?","Nettoyage citerne : procédure ?","Effet de vague : comment le gérer ?"],
-    sys:`Tu es expert en transport en citerne. Tu maîtrises : les différents types (alimentaires, carburants, chimiques, GNL/GNC, gaz), les certificats requis (agrément SQAS pour alimentaires, certificat de décontamination, fiche produit MSDS), les procédures de nettoyage (rinçage, lavage vapeur, inspection, validation), l'effet de vague et comment l'anticiper (remplissage > 80% ou < 20%, conduite souple, freinage progressif), le transport de GNL (station avitaillement, procédure de soutirage, EPI cryogéniques), les règles ADR spécifiques aux citernes. Aide les conducteurs citernistes avec des conseils très pratiques.` },
-  { id:'plateau', name:'Plateau', emoji:'🔩', color:'#AA55FF', grad:'linear-gradient(135deg,#220055,#550088)', desc:'Charges lourdes · Cales · Forces', spec:'Plateau',
-    chips:["Force de retenue pour 20 tonnes ?","Cales obligatoires : quand ?","Transport hors gabarit sans TE ?"],
-    sys:`Tu es expert en transport sur plateau. Tu maîtrises : le calcul des forces de retenue selon EN 12195-1 (vers l'avant = 0.8 × poids × 9.81 N, vers l'arrière = 0.5 × poids × 9.81 N, latéralement = 0.5 × poids × 9.81 N), les cales obligatoires (toute charge pouvant rouler ou glisser, minimum 2 cales fixées au plancher), le transport de machines et matériaux (points d'accrochage, centre de gravité, surplomb), les dérogations hors gabarit sans transport exceptionnel (tolérance 5% sur longueur totale, balisage obligatoire si débord > 1 m), les types de plateau (plat, surbaissé, extensible, porte-char). Si l'utilisateur donne le poids, calcule les forces nécessaires et le nombre de sangles. Donne des exemples chiffrés.` },
-  { id:'international', name:'International', emoji:'🌍', color:'#00DFFF', grad:'linear-gradient(135deg,#002255,#004488)', desc:'CMR · Cabotage · AETR', spec:'International', premium:true,
-    chips:["Règles de cabotage en Europe ?","CMR : quelles obligations ?","AETR vs RSE : différences ?"],
-    sys:`Tu es expert en transport international routier. Tu maîtrises : la Convention CMR (contrat de transport international, responsabilité du transporteur 8.33 DTS/kg, délai réclamation 7 jours pour dommages apparents), les règles de cabotage européen (3 opérations max en 7 jours dans le même pays après chargement international, délai de carence 4 jours entre 2 périodes de cabotage depuis 2022), la Convention AETR pour les pays hors UE, les documents douaniers (T1/T2, Carnet ATA, EUR1), le formulaire A1 pour le détachement de travailleurs, les taxes de transit (vignette Suisse, péage Autriche, Eurovignette), les restrictions pays par pays (Italie weekend, Espagne fêtes...). Aide les chauffeurs internationaux avec précision.` },
-];
-
-const COMMON = ` Règles communes : ne cite que des applications, sites ou organismes dont tu es certain qu'ils existent ; quand le contexte fournit des lieux réels (parkings, relais, emplacements signalés par des chauffeurs), appuie-toi dessus en priorité et précise leur source. Pour signaler un nouvel emplacement, le chauffeur utilise le bouton ＋ de la carte ROUTIA. Réponds toujours en français, de façon concise (10 à 15 lignes maximum sauf si on te demande plus de détail). Si une information réglementaire a pu évoluer récemment, précise-le et invite à vérifier auprès d'une source officielle. Ne remplace jamais un avis médical, juridique ou les instructions des secours en cas d'urgence : en cas de danger immédiat, rappelle d'appeler le 112.`;
+const { AGENTS, sysFor } = window.AG;
 
 const user = store.get('routia_user') || {};
 const myAgent = agentForMetier(user.spec);
 let agent = null, history = [], busy = false;
 
-/* ── Métiers (mêmes que l'inscription) : nom court, emoji, description ── */
-const META = {
-  'Transport sous bâche / Tautliner':['Bâché / Tautliner','🏗️','Sangles · Bâches · EN 12195'],
-  'Transport en fourgon / caisse PL':['Fourgon / Caisse PL','📦','Arrimage · Livraisons · RSE'],
-  'Caisse mobile / Mega-trailer':['Caisse mobile / Mega','🚛','Caisses · Volumes · Arrimage'],
-  'Messagerie':['Messagerie','📮','Tournées · Colis · Horaires'],
-  'Livraison urbaine / Dernier kilomètre':['Livraison urbaine','🏙️','ZFE · Dernier km · Créneaux'],
-  'Transport VL (véhicule léger, utilitaire ≤ 3,5 t)':['Transport VL ≤ 3,5 t','🚐','Utilitaire · Permis B · Règles'],
-  'Déménagement':['Déménagement','🛋️','Mobilier · Monte-meuble · Assurance'],
-  'Transport de conteneurs (porte-conteneurs)':['Porte-conteneurs','🚢','Twist-locks · Ports · VGM'],
-  'Transport frigorifique (frais / surgelé)':['Frigorifique','❄️','ATP · Températures · HACCP'],
-  'Citerne alimentaire':['Citerne alimentaire','🥛','Lavage · Agréments · Hygiène'],
-  'Citerne hydrocarbures / carburants':['Citerne hydrocarbures','⛽','Carburants · ADR · Dépotage'],
-  'Citerne chimique':['Citerne chimique','🧪','Produits · Nettoyage · ADR'],
-  'Citerne pulvérulent (vrac sec)':['Citerne pulvérulent','🌾','Vrac sec · Soufflage · Pression'],
-  'Citerne gaz / GNL':['Citerne gaz / GNL','🔥','Gaz · Cryogénie · Sécurité'],
-  'Benne (TP, vrac, céréalier)':['Benne','🪨','TP · Vrac · Céréales · Bâchage'],
-  'Fond mouvant':['Fond mouvant','🔄','Vrac · Déchargement · Bâche'],
-  'Ampliroll / Polybenne':['Ampliroll / Polybenne','♻️','Bennes · Déchets · Hayon'],
-  'Toupie béton (malaxeur)':['Toupie béton','🌀','Malaxeur · Chantiers · Délais'],
-  'Transport de matières dangereuses (ADR)':['ADR','☢️','Matières dangereuses · Classes'],
-  'Porte-char / Porte-engins':['Porte-char / Engins','🚜','Engins · Arrimage · Gabarit'],
-  'Convoi exceptionnel':['Convoi exceptionnel','⚠️','Convois · Escortes · Autorisations'],
-  'Plateau / Charges lourdes':['Plateau / Charges lourdes','🔩','Charges lourdes · Cales · Forces'],
-  'Plateau grue (camion-grue)':['Plateau grue','🏗','Grue · Levage · CACES'],
-  'Porte-voitures':['Porte-voitures','🚗','Chargement · Sangles · Hauteur'],
-  'Grumier (transport de bois)':['Grumier','🌲','Bois · Chaînes · Forêt'],
-  "Transport d'animaux vivants (bétaillère)":['Animaux vivants','🐄','CE 1/2005 · Bien-être · Sanitaire'],
-  'Transport international':['International','🌍','CMR · Cabotage · AETR'],
-  'Dépannage / Remorquage PL':['Dépannage PL','🛠️','Remorquage · Sécurité · Balisage'],
-  'Autre spécialité':['Autre spécialité','🤖','Réglementation · Droits · Admin'],
-};
-const MAIN = ['Transport frigorifique (frais / surgelé)','Transport sous bâche / Tautliner','Citerne hydrocarbures / carburants','Benne (TP, vrac, céréalier)','Transport de matières dangereuses (ADR)','Porte-char / Porte-engins','Plateau / Charges lourdes','Messagerie'];
+/* ── Un agent par métier (agents-data.js) + agents transverses ── */
 const JOBS = [];
 METIERS.forEach(g => g.items.forEach(([label, ag]) => {
-  const m = META[label] || [label, '🤖', ''];
-  JOBS.push({ key: 'm' + JOBS.length, label, group: g.g, agentId: ag, name: m[0], emoji: m[1], desc: m[2] });
+  const a = AGENTS[ag] || AGENTS.general;
+  JOBS.push({ key: 'm' + JOBS.length, label, group: g.g, agentId: AGENTS[ag] ? ag : 'general', name: a.name, emoji: a.emoji, desc: a.desc });
 }));
+const XIDS = Object.keys(AGENTS).filter(k => AGENTS[k].kind === 'x');
+const MAIN = ['Transport frigorifique (frais / surgelé)','Transport sous bâche / Tautliner','Citerne hydrocarbures / carburants','Benne (TP, vrac, céréalier)','Transport de matières dangereuses (ADR)','Porte-char / Porte-engins','Plateau / Charges lourdes','Transport en fourgon / caisse PL'];
 /* Métier du chauffeur (y compris anciens profils « Frigo », « ADR »…) */
 const mineJob = JOBS.find(j => j.label === user.spec) || (user.spec && myAgent !== 'general' ? JOBS.find(j => j.agentId === myAgent) : null);
-let mainJobs = MAIN.map(l => JOBS.find(j => j.label === l));
+let mainJobs = MAIN.map(l => JOBS.find(j => j.label === l)).filter(Boolean);
 if (mineJob) mainJobs = [mineJob, ...mainJobs.filter(j => j !== mineJob)].slice(0, 8);
 const restJobs = JOBS.filter(j => !mainJobs.includes(j));
 
 function jobChat(key){
-  if (key === 'general') return AGENTS[0];
-  const j = JOBS.find(x => x.key === key), base = AGENTS.find(a => a.id === j.agentId) || AGENTS[0];
-  return Object.assign({}, base, { key, name: j.name, emoji: j.emoji, desc: j.desc,
-    sys: base.sys + ` Le chauffeur exerce précisément le métier suivant : ${j.label}. Adapte toutes tes réponses à ce métier (matériel, réglementation, situations concrètes du quotidien).` });
+  if (key === 'general') { const g = AGENTS.general; return Object.assign({}, g, { key, sys: sysFor('general') }); }
+  if (AGENTS[key] && AGENTS[key].kind === 'x') { const x = AGENTS[key]; return Object.assign({}, x, { key, sys: sysFor(key) }); }
+  const j = JOBS.find(x => x.key === key), base = AGENTS[j.agentId];
+  return Object.assign({}, base, { key, name: j.name, emoji: j.emoji, desc: j.desc, sys: sysFor(j.agentId, j.label) });
 }
 
 function renderGrid(){
@@ -214,7 +159,7 @@ function renderGrid(){
     $('warn').style.display = 'block';
     $('warn').textContent = '⚙️ Les agents IA sont en cours de configuration. Ils seront disponibles très bientôt.';
   }
-  const g = AGENTS[0];
+  const g = AGENTS.general;
   const wide = `
     <button class="card wide" style="--ac:${g.color}" onclick="openChat('general')">
       <div class="ic" style="background:${g.grad};box-shadow:0 4px 16px ${g.color}30">${g.emoji}</div>
@@ -223,7 +168,7 @@ function renderGrid(){
       <span class="cta" style="background:${g.color}20;color:${g.color};border:1px solid ${g.color}40;margin:0">Consulter →</span>
     </button>`;
   $('grid').innerHTML = wide + mainJobs.map((j, i) => {
-    const a = AGENTS.find(x => x.id === j.agentId), mine = j === mineJob;
+    const a = AGENTS[j.agentId], mine = j === mineJob;
     return `
     <button class="card${mine ? ' mine' : ''}" style="--ac:${a.color};animation-delay:${(i+1)*40}ms" onclick="openChat('${j.key}')">
       ${a.premium ? '<span class="badge">PREMIUM</span>' : (mine ? '<span class="badge">TOI</span>' : '')}
@@ -231,6 +176,13 @@ function renderGrid(){
       <div class="nm" style="color:${a.color}">${j.name}</div>
       <div class="ds">${j.desc}</div>
       <span class="cta" style="background:${a.color}20;color:${a.color};border:1px solid ${a.color}40">Consulter →</span>
+    </button>`; }).join('');
+  $('xgrid').innerHTML = XIDS.map((id, i) => { const x = AGENTS[id]; return `
+    <button class="card" style="--ac:${x.color};animation-delay:${(i+1)*30}ms" onclick="openChat('${id}')">
+      <div class="ic" style="background:${x.grad};box-shadow:0 4px 16px ${x.color}30">${x.emoji}</div>
+      <div class="nm" style="color:${x.color}">${x.name}</div>
+      <div class="ds">${x.desc}</div>
+      <span class="cta" style="background:${x.color}20;color:${x.color};border:1px solid ${x.color}40">Consulter →</span>
     </button>`; }).join('');
   $('more').innerHTML = `Voir les <b>${restJobs.length}</b> autres métiers ↓`;
 }
@@ -240,7 +192,7 @@ function renderAll(){
   const list = restJobs.filter(j => !q || norm(j.name + ' ' + j.label + ' ' + j.desc).includes(q));
   const groups = [...new Set(list.map(j => j.group))];
   $('groups').innerHTML = groups.length ? groups.map(gr => `<div class="sec">${gr}</div><div class="list">` + list.filter(j => j.group === gr).map(j => {
-    const a = AGENTS.find(x => x.id === j.agentId);
+    const a = AGENTS[j.agentId];
     return `<button class="row" style="--ac:${a.color}" onclick="openChat('${j.key}')"><div class="ic" style="background:${a.grad}">${j.emoji}</div>
       <div class="t"><div class="nm" style="color:${a.color}">${j.name}${a.premium ? '<span class="pill">PREMIUM</span>' : ''}</div><div class="ds">${j.desc}</div></div><span class="go">›</span></button>`;
   }).join('') + '</div>').join('') : '<div class="empty">Aucun métier trouvé. Essaie l\'agent Général en haut de la page.</div>';
@@ -321,7 +273,8 @@ async function currentCity(){
   } catch { return ''; }
 }
 function hm(s){ return Math.floor(s / 3600) + 'h' + String(Math.floor(s % 3600 / 60)).padStart(2, '0'); }
-async function driverContext(){
+async function driverContext(agentKey){
+  const low = [];
   const parts = [`prénom ${user.name || 'inconnu'}`, `métier ${user.spec || 'non précisé'}`];
   if (user.region) parts.push(`région de rattachement ${user.region}`);
   const city = await currentCity();
@@ -336,14 +289,14 @@ async function driverContext(){
       ]);
       const seen = new Set();
       const list = [...park, ...stops].filter(p => !seen.has(p.name) && seen.add(p.name)).sort((x, y) => x.km - y.km).slice(0, 6);
-      if (list.length) parts.push(`parkings PL et relais routiers réels les plus proches (données TomTom) : ${list.map(p => `${p.name} (${RoutiaTT.fmtKm(p.km)}${p.city ? ', ' + p.city : ''})`).join(', ')}`);
+      if (list.length) low.push(`parkings PL et relais routiers réels les plus proches (données TomTom) : ${list.map(p => `${p.name} (${RoutiaTT.fmtKm(p.km)}${p.city ? ', ' + p.city : ''})`).join(', ')}`);
     }
     if (pos) {
       const [com, osm] = await Promise.all([RoutiaSpots.near(pos.lat, pos.lng, 40).catch(() => []), Promise.race([RoutiaSpots.osm(pos.lat, pos.lng, 20).catch(() => []), new Promise(r => setTimeout(() => r([]), 5000))])]);
       const c = com.slice(0, 6).map(s => `${s.t.label} « ${s.name} » à ${RoutiaTT.fmtKm(s.km)}${s.places ? ', ' + s.places + ' places' : ''}${s.note ? ' (' + s.note + ')' : ''}, confirmé ${s.up} fois`);
-      if (c.length) parts.push(`emplacements signalés par d'autres chauffeurs ROUTIA : ${c.join(' ; ')}`);
+      if (c.length) low.push(`emplacements signalés par d'autres chauffeurs ROUTIA : ${c.join(' ; ')}`);
       const o = osm.filter(s => s.type === 'bordroute' || s.type === 'parking').slice(0, 4).map(s => `${s.name} à ${RoutiaTT.fmtKm(s.km)}${s.note ? ' (' + s.note + ')' : ''}`);
-      if (o.length) parts.push(`délaissés et parkings PL recensés sur OpenStreetMap : ${o.join(' ; ')}`);
+      if (o.length) low.push(`délaissés et parkings PL recensés sur OpenStreetMap : ${o.join(' ; ')}`);
     }
   } catch {}
   try {
@@ -352,11 +305,69 @@ async function driverContext(){
       if (T.daily > 0 || s.running) parts.push(`activité en cours : ${RSE.MODES[s.mode].name.toLowerCase()}${s.running ? '' : ' (chrono arrêté)'}, conduite continue ${hm(T.continuous)} sur 4h30, conduite du jour ${hm(T.daily)} sur 9h, semaine ${hm(T.weekly)} sur 56h`);
     }
   } catch {}
+  /* Tachygraphe connecté : dernières valeurs lues (lecture seule, minutes) */
+  try {
+    const v = store.get('routia_tachy_view'), mn = x => (x == null ? null : hm(Math.max(0, Math.round(x)) * 60));
+    if (v && v.d && Date.now() - v.at < 12 * 3600000) {
+      const d = v.d, age = Math.round((Date.now() - v.at) / 60000), hh = new Date(v.at).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+      const act = { drive:'conduite', work:'travail', dispo:'disponibilité', rest:'repos' }[d.activity] || 'activité inconnue';
+      const bits = [`activité ${act}${d.since != null ? ' depuis ' + mn(d.since) : ''}`];
+      if (d.continuous != null) bits.push(`conduite continue ${mn(d.continuous)} sur 4h30`);
+      if (d.day != null) bits.push(`conduite du jour ${mn(d.day)} sur ${mn(d.dayMax || 540)}`);
+      if (d.week != null) bits.push(`semaine ${mn(d.week)} sur 56h`);
+      if (d.fortnight != null) bits.push(`deux semaines ${mn(d.fortnight)} sur 90h`);
+      if (d.shiftLeft != null) bits.push(`temps de conduite restant aujourd'hui ${mn(d.shiftLeft)}`);
+      parts.push(`tachygraphe connecté, ${age < 3 ? 'lu à ' + hh + ' (à jour)' : 'dernière lecture à ' + hh + ' (il y a ' + age + ' min, peut avoir changé)'} : ${bits.join(', ')}`);
+    }
+  } catch {}
+  /* Infractions détectées par ROUTIA (8 dernières semaines) et heures du mois */
+  try {
+    if (window.RSE && window.INFR) {
+      const L = INFR.list(RSE.state()).slice(0, 4);
+      if (L.length) parts.push(`dépassements détectés par ROUTIA ces dernières semaines (${L.length > 3 ? '4 les plus récents' : L.length}) : ${L.map(x => x.title + ' (' + x.detail + ')').join(' ; ')}`);
+    }
+    if (window.RSE) {
+      const n = new Date(), ym = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'), M = RSE.month(ym);
+      if (M.tot.n) {
+        let t = `mois en cours : ${M.tot.n} jours avec du temps de service, ${hm(M.tot.svc)} de service dont ${hm(M.tot.d)} de conduite${M.tot.nt ? ' et ' + hm(M.tot.nt) + ' de nuit (22h–7h)' : ''}`;
+        if (agentKey === 'x_paie' && window.PAY) { const p = PAY.estimate(ym); if (p && p.brut) t += `, paie estimée par ROUTIA environ ${Math.round(p.brut)} € brut (estimation, le bulletin fait foi)`; }
+        parts.push(t);
+      }
+    }
+  } catch {}
   const m = store.get('routia_mission');
   if (m && (m.from || m.to)) parts.push(`mission du jour : chargement ${m.from || '?'}${m.fromTime ? ' à ' + m.fromTime : ''}, livraison ${m.to || '?'}${m.toTime ? ' à ' + m.toTime : ''}${m.goods ? ', marchandise ' + m.goods : ''}${m.weight ? ', ' + m.weight + ' t' : ''}`);
   const d = new Date();
   parts.push(`nous sommes le ${d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' })}, il est ${String(d.getHours()).padStart(2,'0')}h${String(d.getMinutes()).padStart(2,'0')}`);
-  return `\n\nContexte du chauffeur (utilise-le seulement s'il aide à répondre) : ${parts.join(' ; ')}.`;
+  /* Contexte plafonné (le Worker coupe le message système) : l'essentiel d'abord, les lieux ensuite */
+  const all = parts.slice(); let len = all.join(' ; ').length;
+  low.forEach(t => { if (len + t.length + 3 <= 2800) { all.push(t); len += t.length + 3; } });
+  return `\n\nContexte du chauffeur (utilise-le seulement s'il aide à répondre) : ${all.join(' ; ')}.`;
+}
+
+/* Réponse en continu si le Worker le permet (flux SSE), sinon réponse complète en JSON */
+async function readReply(r, onText){
+  const ct = r.headers.get('content-type') || '';
+  if (!ct.includes('text/event-stream') || !r.body) {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ('Erreur ' + r.status));
+    const t = data.text || ''; onText(t); return t;
+  }
+  if (!r.ok) throw new Error('Erreur ' + r.status);
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', txt = '';
+  for (;;) {
+    const { value, done } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream:true });
+    let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+      const ev = buf.slice(0, i); buf = buf.slice(i + 2);
+      for (const ln of ev.split('\n')) {
+        if (!ln.startsWith('data:')) continue;
+        const p = ln.slice(5).trim(); if (!p || p === '[DONE]') continue;
+        try { const j = JSON.parse(p); if (j.error) throw new Error(j.error); if (j.t) { txt += j.t; onText(txt); } } catch (e) { if (e.message && !/JSON/.test(e.message)) throw e; }
+      }
+    }
+  }
+  return txt;
 }
 
 async function send(){
@@ -367,15 +378,14 @@ async function send(){
   bubble('u', q);
   history.push({role:'user', content:q});
   const wait = bubble('a', '<span class="dots"><span></span><span></span><span></span></span>', true);
-  const ctx = await driverContext();
+  const ctx = await driverContext(agent.key);
   try {
     const r = await fetch(PROXY, {
       method:'POST', headers:Object.assign({'Content-Type':'application/json'}, (function(){ try{ const t = JSON.parse(localStorage.getItem('routia_token')); return t ? {Authorization:'Bearer '+t} : {}; }catch(e){ return {}; } })()),
-      body: JSON.stringify({ system: agent.sys + COMMON + ctx, messages: history.slice(-12) }),
+      body: JSON.stringify({ system: agent.sys + ctx, sys_static_len: agent.sys.length, stream: true, messages: history.slice(-12) }),
     });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || ('Erreur ' + r.status));
-    const text = data.text || '';
+    const text = await readReply(r, t => { wait.innerHTML = md(t); $('msgs').scrollTop = $('msgs').scrollHeight; });
+    if (!text) throw new Error('réponse vide');
     wait.innerHTML = md(text);
     history.push({role:'assistant', content:text});
     store.set('routia_chat_' + agent.key, history.slice(-20));
