@@ -102,6 +102,18 @@
   .next i{font-style:normal;font-size:24px}
   .next b{display:block;font-size:14px}
   .next span{font-size:12px;color:var(--textD)}
+  /* v10.26 : portée du jour (km indicatifs = temps restant x vitesse moyenne) */
+  .range{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-top:8px}
+  .range .r-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .range .r-top b{font-size:14px}
+  .range .r-speeds{display:flex;gap:6px}
+  .range .r-speeds button{border:1px solid var(--borderL);background:var(--s3);color:var(--textD);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+  .range .r-speeds button.on{background:var(--amber);color:#000;border-color:var(--amber)}
+  .range .r-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .range .r-lbl{font-size:11px;color:var(--textD)}
+  .range .r-km{font-size:24px;font-weight:800;line-height:1.1}
+  .range .r-sub{font-size:11px;color:var(--textD);margin-top:2px}
+  .range .r-note{font-size:11px;color:var(--textD);margin-top:8px}
   .updated{font-size:11px;color:var(--dim);text-align:center;margin-top:10px}
   .toggle{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--textD)}
   .sw{position:relative;width:44px;height:26px;background:var(--s3);border:1px solid var(--borderL);border-radius:20px;transition:background .2s}
@@ -252,6 +264,14 @@
         </div>
         <div id="gauges"></div>
         <div class="next" id="nextBox" hidden><i id="nextIco">☕</i><div><b id="nextTitle"></b><span id="nextSub"></span></div></div>
+        <div class="range" id="rangeBox" hidden>
+          <div class="r-top"><b>🛣️ Ma portée</b><div class="r-speeds" id="rangeSpeeds"></div></div>
+          <div class="r-cols">
+            <div><div class="r-lbl">Avant la pause</div><div class="r-km" id="rangeStop">—</div><div class="r-sub" id="rangeStopSub"></div></div>
+            <div><div class="r-lbl">Sur la journée</div><div class="r-km" id="rangeDay">—</div><div class="r-sub" id="rangeDaySub"></div></div>
+          </div>
+          <div class="r-note">Indicatif : temps de conduite restant × vitesse moyenne choisie, pauses non comptées.</div>
+        </div>
       </div>
 
       <div class="raw" id="rawBox" hidden>
@@ -633,6 +653,7 @@ function renderTimes(d){
     return `<div class="gauge"><div class="g-top"><span class="g-name">${n}</span><span class="g-val" style="color:${c}">${fmt(v)} <small>/ ${fmt(max)}</small></span></div>
       <div class="bar"><i style="width:${p}%;background:${c}"></i></div><div class="g-left">Reste ${fmt(max - v)} · ${sub}</div></div>`;
   }).join('');
+  try{ renderRange(d); }catch(e){ try{ $('rangeBox').hidden = true; }catch{} }
   if (d.continuous == null || d.day == null){ $('nextBox').hidden = true; return; }
   $('nextBox').hidden = false;
   if (d.resting){
@@ -646,6 +667,26 @@ function renderTimes(d){
   if (left <= 0){ $('nextIco').textContent = '🛑'; $('nextTitle').textContent = 'Arrête-toi maintenant'; $('nextSub').textContent = 'Limite de conduite atteinte.'; }
   else if (270 - d.continuous <= dayLeft){ $('nextIco').textContent = '☕'; $('nextTitle').textContent = 'Pause de 45 min dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left) + ' (ou 15 + 30 min)'; }
   else { $('nextIco').textContent = '🛏️'; $('nextTitle').textContent = 'Fin de conduite du jour dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left); }
+}
+/* v10.26 : portée indicative = temps de conduite restant x vitesse moyenne (55, 65 ou 75 km/h), choix gardé sur le téléphone.
+   Affichage seul : ne touche ni à la connexion Bluetooth ni aux compteurs. */
+const RANGE_SPEEDS = [55, 65, 75];
+function rangeSpeed(){ let v = 75; try{ v = +localStorage.getItem('routia_range_speed') || 75; }catch{} return RANGE_SPEEDS.includes(v) ? v : 75; }
+function renderRange(d){
+  const box = $('rangeBox');
+  if (d == null || d.continuous == null || d.day == null || d.dayMax == null || d.resting){ box.hidden = true; return; }
+  const v = rangeSpeed();
+  const dayLeft = Math.max(0, d.shiftLeft != null ? d.shiftLeft : d.dayMax - d.day);   // minutes
+  const stopLeft = Math.max(0, Math.min(270 - d.continuous, dayLeft));                  // minutes avant la pause
+  const km = min => Math.round(min / 60 * v);
+  $('rangeStop').textContent = km(stopLeft) + ' km'; $('rangeStopSub').textContent = fmt(stopLeft) + ' de conduite';
+  $('rangeDay').textContent = km(dayLeft) + ' km';  $('rangeDaySub').textContent = fmt(dayLeft) + ' au volant';
+  $('rangeSpeeds').innerHTML = RANGE_SPEEDS.map(x => `<button type="button" data-v="${x}" class="${x === v ? 'on' : ''}">${x}</button>`).join('');
+  $('rangeSpeeds').querySelectorAll('button').forEach(b => b.onclick = () => {
+    try{ localStorage.setItem('routia_range_speed', b.dataset.v); }catch{}
+    try{ const c = JSON.parse(localStorage.getItem('routia_tachy_view') || 'null'); renderRange(c && c.d ? c.d : d); }catch{ renderRange(d); }
+  });
+  box.hidden = false;
 }
 const clock = min => { const t = new Date(Date.now() + min*60000); return t.getHours() + 'h' + String(t.getMinutes()).padStart(2,'0'); };
 function stamp(){ $('updated').textContent = 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }); }
