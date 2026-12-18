@@ -40,6 +40,20 @@ window.RSE = (() => {
   const pad = n => String(n).padStart(2, '0');
   const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const today = () => dayKey(new Date());
+  /* v10.30 : heures de nuit (22h → 7h, heure locale) : millisecondes de [a, b[ qui tombent dans la nuit */
+  function nightMs(a, b) {
+    if (!(b > a)) return 0;
+    let t = 0;
+    const d = new Date(a); d.setHours(0, 0, 0, 0);
+    for (; d.getTime() < b; d.setDate(d.getDate() + 1)) {
+      const m0 = d.getTime(), e = new Date(d), n = new Date(d), nx = new Date(d);
+      e.setHours(7, 0, 0, 0); n.setHours(22, 0, 0, 0); nx.setDate(nx.getDate() + 1);
+      t += Math.max(0, Math.min(b, e.getTime()) - Math.max(a, m0));
+      t += Math.max(0, Math.min(b, nx.getTime()) - Math.max(a, n.getTime()));
+    }
+    return t;
+  }
+
   const midnight = () => { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); };
   const REST_TYPES = {
     '11': { h:11, label:'Repos journalier',         short:'journalier' },
@@ -117,16 +131,17 @@ window.RSE = (() => {
     const all = (s.hist || []).concat(s.sessions);
     const y0 = new Date(t0); y0.setDate(y0.getDate() - 1);
     [[y0.getTime(), t0, false], [t0, Infinity, true]].forEach(([a, b, always]) => {
-      const r = { d:0, w:0, a:0 }; let hit = false;
+      const r = { d:0, w:0, a:0, n:0 }; let hit = false;
       all.forEach(x => {
         const o = Math.min(x.end, b) - Math.max(x.start, a);
         if (o <= 0) return;
         hit = true;
         if (x.mode === 'drive') r.d += o; else if (x.mode === 'work') r.w += o; else if (x.mode === 'dispo') r.a += o;
+        if (x.mode === 'drive' || x.mode === 'work' || x.mode === 'dispo') r.n += nightMs(Math.max(x.start, a), Math.min(x.end, b));
       });
       if (!hit && !always) return;
       const k = dayKey(new Date(a)), old = s.mon[k] || {};
-      s.mon[k] = { d: Math.round(r.d / 1000), w: Math.round(r.w / 1000), a: Math.round(r.a / 1000) };
+      s.mon[k] = { d: Math.round(r.d / 1000), w: Math.round(r.w / 1000), a: Math.round(r.a / 1000), nt: Math.round(r.n / 1000) };
       if (old.x) s.mon[k].x = old.x;
     });
     s.continuous = cont;
@@ -376,14 +391,15 @@ window.RSE = (() => {
       const mon = s.mon || {}, [Y, M] = ym.split('-').map(Number), n = new Date(Y, M, 0).getDate();
       const KEYS = { drive:'d', work:'w', dispo:'a' };
       const run = s.running && s.startedAt && KEYS[s.mode] ? Math.min(live(s), Math.round((Date.now() - midnight()) / 1000)) : 0;
-      const days = [], tot = { d:0, w:0, a:0, x:0, svc:0, n:0 };
+      const days = [], tot = { d:0, w:0, a:0, x:0, svc:0, n:0, nt:0, nlack:0 };
       for (let i = 1; i <= n; i++) {
         const k = Y + '-' + pad(M) + '-' + pad(i);
         const e = Object.assign({ d:0, w:0, a:0, x:0 }, mon[k] || {});
-        if (k === today() && run) e[KEYS[s.mode]] += run;
+        const hadNt = e.nt != null; e.nt = e.nt || 0;
+        if (k === today() && run) { e[KEYS[s.mode]] += run; e.nt += Math.round(nightMs(Date.now() - run * 1000, Date.now()) / 1000); }
         e.k = k; e.svc = e.d + e.w + e.a + e.x;
-        if (e.svc > 0) { days.push(e); tot.n++; }
-        ['d','w','a','x','svc'].forEach(f => tot[f] += e[f]);
+        if (e.svc > 0) { days.push(e); tot.n++; if (!hadNt && !(k === today())) tot.nlack++; }
+        ['d','w','a','x','svc','nt'].forEach(f => tot[f] += e[f]);
       }
       return { days, tot };
     },
@@ -458,15 +474,15 @@ window.RSE = (() => {
       let n = 0;
       for (const d = midnightOf(from); d.getTime() < t0; d.setDate(d.getDate() + 1)) {
         const a = d.getTime(), nx = new Date(d); nx.setDate(nx.getDate() + 1);
-        const b = nx.getTime(), r = { d:0, w:0, a:0 }, K = { drive:'d', work:'w', dispo:'a' };
+        const b = nx.getTime(), r = { d:0, w:0, a:0, nt:0 }, K = { drive:'d', work:'w', dispo:'a' };
         let known = 0;
-        clean.forEach(x => { const o = Math.min(x.end, b) - Math.max(x.start, a); if (o <= 0) return; known += o; if (K[x.mode]) r[K[x.mode]] += o / 1000; });
+        clean.forEach(x => { const o = Math.min(x.end, b) - Math.max(x.start, a); if (o <= 0) return; known += o; if (K[x.mode]) { r[K[x.mode]] += o / 1000; r.nt += nightMs(Math.max(x.start, a), Math.min(x.end, b)) / 1000; } });
         if (!known) continue;
         const k = dayKey(d), sv = Math.round(r.d + r.w + r.a);
         /* journée incomplète sur la carte (carte retirée, début ou fin d'historique) : on ne réduit pas ce qui est déjà noté */
         const old = s.mon[k], oldT = old ? old.d + old.w + old.a + (old.x || 0) : 0;
         if (known < b - a - 60000 && oldT > sv) continue;
-        s.mon[k] = { d: Math.round(r.d), w: Math.round(r.w), a: Math.round(r.a) };
+        s.mon[k] = { d: Math.round(r.d), w: Math.round(r.w), a: Math.round(r.a), nt: Math.round(r.nt) };
         if (k >= limit) { s.days[k] = s.mon[k].d; s.svc[k] = sv; }
         n++;
       }

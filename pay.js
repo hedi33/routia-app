@@ -22,6 +22,7 @@
     return {
       taux, contrat,
       net: num(c.net) || 78,
+      nuit: num(c.nuit) || 0,                           // majoration des heures de nuit (22h-7h), en %, à régler selon ton bulletin
       seuil: [35, 39].includes(+c.seuil) ? +c.seuil : 35,
       decompte: (c.decompte || prof.decompte) === 'semaine' ? 'semaine' : 'mois',
       saisi: { taux: num(c.taux) != null, contrat: num(c.contrat) != null }
@@ -70,8 +71,10 @@
       out.h50 = Math.max(P - cap, 0);
     }
     out.hn = Math.max(out.paid - out.h25 - out.h50, 0);          // heures payées au taux normal
+    out.nt = o.nuit || 0;                                          // heures de nuit effectuées (22h-7h)
     if (o.taux != null) {
-      out.brut = o.taux * (out.hn + out.h25 * 1.25 + out.h50 * 1.5);
+      out.brutNuit = out.nt * o.taux * (o.nuitPc || 0) / 100;      // supplément de nuit
+      out.brut = o.taux * (out.hn + out.h25 * 1.25 + out.h50 * 1.5) + out.brutNuit;
       out.net = out.brut * o.net / 100;
     }
     return out;
@@ -82,8 +85,8 @@
     const semaines = c.decompte === 'semaine'
       ? weeksOf(ym).map(d => { let t = 0; for (let i = 0; i < 7; i++) { const x = new Date(d); x.setDate(d.getDate() + i); t += svcDay(dayKey(x)); } return t; })
       : [];
-    const r = compute({ S: md.tot.svc / 3600, seuil: c.seuil, contrat: c.contrat, decompte: c.decompte, semaines, taux: c.taux, net: c.net });
-    r.cfg = c; r.days = md.tot.n;
+    const r = compute({ S: md.tot.svc / 3600, seuil: c.seuil, contrat: c.contrat, decompte: c.decompte, semaines, taux: c.taux, net: c.net, nuit: md.tot.nt / 3600, nuitPc: c.nuit });
+    r.cfg = c; r.days = md.tot.n; r.nlack = md.tot.nlack;
     return r;
   }
   function reset() { for (const k in cache) delete cache[k]; }

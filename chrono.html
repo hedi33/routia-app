@@ -709,19 +709,44 @@ function renderMonth(){
   const tile = (ic, lbl, v, col) => `<div style="background:#080C14;border:1px solid #1A2840;border-radius:12px;padding:10px"><div style="font-size:10px;color:#8A9BBE;letter-spacing:.5px">${ic} ${lbl}</div><div style="font-family:'Courier New',monospace;font-size:20px;font-weight:700;color:${col};margin-top:4px">${fmtH(v)}</div></div>`;
   let h = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     ${tile('🚛','CONDUITE', tot.d, '#FFAA00')}${tile('⚒️','TRAVAIL', tot.w, '#FF6B35')}
-    ${tile('▨','DISPO (carré barré)', tot.a, '#AA55FF')}${tile('🧾','TOTAL SERVICE', tot.svc, '#00E87A')}</div>`;
+    ${tile('▨','DISPO (carré barré)', tot.a, '#AA55FF')}${tile('🧾','TOTAL SERVICE', tot.svc, '#00E87A')}${tile('🌙','DONT DE NUIT (22h–7h)', tot.nt, '#7AA8FF')}</div>`;
   if (tot.x > 0) h += `<div style="font-size:11px;color:#8A9BBE;margin-top:8px">Dont ${fmtH(tot.x)} de travail + dispo non détaillés (jours d'avant la mise à jour).</div>`;
   h += `<div style="font-size:12px;color:#8A9BBE;margin-top:10px">${tot.n} jour${tot.n > 1 ? 's' : ''} travaillé${tot.n > 1 ? 's' : ''}</div>`;
+  h += calHtml(cur, days);
   h += payHtml(cur);
   if (days.length) {
     h += `<button onclick="monthOpen=!monthOpen;renderMonth()" style="margin-top:10px;width:100%;background:transparent;border:1px solid #1A2840;border-radius:10px;padding:8px;color:#E4EBF8;font-size:12px">${monthOpen ? 'Masquer le détail ▴' : 'Voir le détail jour par jour ▾'}</button>`;
     if (monthOpen) h += '<div style="margin-top:8px">' + days.slice().reverse().map(e => {
       const d = new Date(e.k + 'T12:00:00');
-      const parts = [e.d ? '🚛 ' + fmtH(e.d) : '', e.w ? '⚒️ ' + fmtH(e.w) : '', e.a ? '▨ ' + fmtH(e.a) : '', e.x ? '⚒️▨ ' + fmtH(e.x) : ''].filter(Boolean).join(' · ');
+      const parts = [e.d ? '🚛 ' + fmtH(e.d) : '', e.w ? '⚒️ ' + fmtH(e.w) : '', e.a ? '▨ ' + fmtH(e.a) : '', e.x ? '⚒️▨ ' + fmtH(e.x) : '', e.nt ? '🌙 ' + fmtH(e.nt) : ''].filter(Boolean).join(' · ');
       return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid #111928;font-size:12px"><div><b style="color:#E4EBF8">${JOURS[d.getDay()]} ${d.getDate()}</b><div style="color:#8A9BBE;font-size:11px;margin-top:2px">${parts}</div></div><div style="font-family:'Courier New',monospace;color:#00E87A;font-weight:700;white-space:nowrap">${fmtH(e.svc)}</div></div>`;
     }).join('') + '</div>';
   } else h += '<div class="no-sessions" style="margin-top:8px">Pas encore de temps enregistré ce mois-ci</div>';
   $('monthBody').innerHTML = h;
+}
+/* v10.30 : calendrier du mois : une case par jour, colorée selon le temps de service (affichage seul) */
+let calDay = null;
+function calHtml(ym, days){
+  try {
+    const [Y, M] = ym.split('-').map(Number), n = new Date(Y, M, 0).getDate(), first = (new Date(Y, M - 1, 1).getDay() + 6) % 7;
+    const by = {}; days.forEach(e => { by[e.k] = e; });
+    const today = new Date(), tk = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+    const col = h => h <= 0 ? ['#0C1220', '#3A4D6A'] : h < 6 ? ['#0E3A4A', '#7FE3FF'] : h <= 9 ? ['#0B3B26', '#00E87A'] : h <= 10 ? ['#4A3A07', '#FFC53D'] : ['#4A1018', '#FF6B7D'];
+    let g = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<div style="text-align:center;font-size:10px;color:#3A4D6A">${x}</div>`).join('');
+    for (let i = 0; i < first; i++) g += '<div></div>';
+    for (let d = 1; d <= n; d++) {
+      const k = Y + '-' + pad(M) + '-' + pad(d), e = by[k], h = e ? e.svc / 3600 : 0, c = col(h);
+      const lbl = e ? (Math.floor(e.svc / 3600) + 'h' + (e.svc % 3600 >= 60 ? pad(Math.floor(e.svc % 3600 / 60)) : '')) : '';
+      g += `<div onclick="calDay=calDay==='${k}'?null:'${k}';renderMonth()" style="position:relative;background:${c[0]};color:${c[1]};border:1px solid ${k === tk ? '#FFAA00' : calDay === k ? '#E4EBF8' : 'transparent'};border-radius:8px;padding:3px 0 4px;text-align:center;cursor:pointer;min-height:38px"><div style="font-size:9.5px;opacity:.75">${d}</div><div style="font-family:'Courier New',monospace;font-size:11px;font-weight:700;margin-top:1px">${lbl || '·'}</div>${e && e.nt > 0 ? '<span style="position:absolute;top:1px;right:3px;font-size:8px">🌙</span>' : ''}</div>`;
+    }
+    let det = '';
+    if (calDay && calDay.slice(0, 7) === ym) {
+      const e = by[calDay], dd = new Date(calDay + 'T12:00:00');
+      det = `<div style="margin-top:8px;padding:9px 10px;background:#080C14;border:1px solid #1A2840;border-radius:10px;font-size:12px"><b style="color:#E4EBF8">${JOURS[dd.getDay()]} ${dd.getDate()}</b> · ` + (e ? [e.d ? '🚛 ' + fmtH(e.d) : '', e.w ? '⚒️ ' + fmtH(e.w) : '', e.a ? '▨ ' + fmtH(e.a) : '', e.x ? '⚒️▨ ' + fmtH(e.x) : '', e.nt ? '🌙 ' + fmtH(e.nt) + ' de nuit' : ''].filter(Boolean).join(' · ') + ` · <b style="color:#00E87A">${fmtH(e.svc)}</b> de service` : '<span style="color:#8A9BBE">rien d\'enregistré</span>') + '</div>';
+    }
+    const lg = (c, t) => `<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:9px;height:9px;border-radius:3px;background:${c};display:inline-block"></i>${t}</span>`;
+    return `<div style="margin-top:12px"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${g}</div>${det}<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;color:#8A9BBE;margin-top:8px">${lg('#0E3A4A', 'moins de 6 h')}${lg('#0B3B26', '6 à 9 h')}${lg('#4A3A07', '9 à 10 h')}${lg('#4A1018', 'plus de 10 h')}<span>🌙 nuit</span></div></div>`;
+  } catch (e) { return ''; }
 }
 /* v10.29 : paie estimée du mois, calculée toute seule à partir des heures de service (affichage seul) */
 let payOpen = false;
@@ -736,25 +761,26 @@ function payHtml(ym){
     if (E.S <= 0) h += '<div style="font-size:12px;color:#8A9BBE;margin-top:8px">Pas encore d\'heures ce mois-ci : la paie se calcule dès que des temps sont enregistrés.</div>';
     else if (c.taux == null) h += '<div style="font-size:12px;color:#FFAA00;margin-top:8px">Indique ton taux horaire brut dans les réglages pour voir ta paie. En attendant, tes heures majorées :</div>' + payRows(E, fr);
     else h += `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px"><span style="font-size:12px;color:#8A9BBE">Brut</span><b style="font-family:'Courier New',monospace;font-size:22px;color:#00E87A">≈ ${eur(E.brut)}</b></div>
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px"><span style="font-size:12px;color:#8A9BBE">Net (${fr(c.net, 0)} %)</span><b style="font-family:'Courier New',monospace;font-size:16px;color:#E4EBF8">≈ ${eur(E.net)}</b></div>` + payRows(E, fr);
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px"><span style="font-size:12px;color:#8A9BBE">Net (${fr(c.net, 0)} %)</span><b style="font-family:'Courier New',monospace;font-size:16px;color:#E4EBF8">≈ ${eur(E.net)}</b></div>` + (E.brutNuit > 0 ? `<div style="font-size:11px;color:#7AA8FF;margin-top:4px">dont ${eur(E.brutNuit)} brut de majoration de nuit</div>` : '') + payRows(E, fr);
     if (payOpen) h += '<div style="margin-top:10px;border-top:1px solid #111928;padding-top:2px">'
       + inp('payTaux', 'Taux horaire brut', c.taux, '12,51', '€')
       + inp('payNet', 'Part nette du brut', c.net, '78', '%')
+      + inp('payNuit', 'Majoration heures de nuit', c.nuit || '', '0', '%')
       + sel('paySeuil', 'Heures sup à partir de', [[35, '35 h par semaine'], [39, '39 h par semaine']], c.seuil)
       + inp('payContrat', 'Heures au contrat (mois)', c.contrat || '', '169', 'h')
       + sel('payDecompte', 'Heures sup comptées', [['mois', 'Sur le mois'], ['semaine', 'Semaine par semaine']], c.decompte) + '</div>';
-    h += '<div style="font-size:10.5px;color:#3A4D6A;margin-top:8px;line-height:1.4">Estimation d\'après tes heures de service (conduite + travail + dispo). Sans primes, indemnités, absences ni heures de nuit. Ta fiche de paie fait foi.</div>';
+    h += '<div style="font-size:10.5px;color:#3A4D6A;margin-top:8px;line-height:1.4">Estimation d\'après tes heures de service (conduite + travail + dispo). Sans primes, indemnités ni absences. Heures de nuit comptées de 22h à 7h ; la plage et la majoration dépendent de ton entreprise : règle-les d\'après ton bulletin. Ta fiche de paie fait foi.</div>';
     return box(h);
   } catch (e) { return ''; }
 }
 function payRows(E, fr){
   const row = (l, v, c) => `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px"><span style="color:#8A9BBE">${l}</span><b style="color:${c}">${fr(v, 1)} h</b></div>`;
-  return '<div style="margin-top:8px;border-top:1px solid #111928;padding-top:2px">' + row('Heures normales', E.hn, '#E4EBF8') + row('Heures à +25 %', E.h25, '#FFAA00') + row('Heures à +50 %', E.h50, '#FF6B35') + '</div>';
+  return '<div style="margin-top:8px;border-top:1px solid #111928;padding-top:2px">' + row('Heures normales', E.hn, '#E4EBF8') + row('Heures à +25 %', E.h25, '#FFAA00') + row('Heures à +50 %', E.h50, '#FF6B35') + row('🌙 Heures de nuit (22h–7h)', E.nt, '#7AA8FF') + (E.nlack ? '<div style="font-size:10.5px;color:#8A9BBE;margin-top:6px;line-height:1.4">' + E.nlack + ' jour' + (E.nlack > 1 ? 's' : '') + ' enregistré' + (E.nlack > 1 ? 's' : '') + ' avant cette mise à jour : leurs heures de nuit ne sont pas comptées (la lecture de ta carte conducteur peut les retrouver).</div>' : '') + '</div>';
 }
 function paySet(){
   const g = id => { const e = $(id); return e ? e.value : ''; };
   const n = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x >= 0 ? x : null; };
-  PAY.save({ taux: n(g('payTaux')), net: n(g('payNet')) || 78, seuil: +g('paySeuil') || 35, contrat: n(g('payContrat')), decompte: g('payDecompte') || 'mois' });
+  PAY.save({ taux: n(g('payTaux')), net: n(g('payNet')) || 78, nuit: n(g('payNuit')) || 0, seuil: +g('paySeuil') || 35, contrat: n(g('payContrat')), decompte: g('payDecompte') || 'mois' });
   renderMonth();
 }
 /* v10.27 : Infractions — marges en direct + dépassements détectés (affichage seul) */
