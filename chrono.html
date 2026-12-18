@@ -279,6 +279,7 @@
 
 <script src="rse.js"></script>
 <script src="infractions.js"></script>
+<script src="pay.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const { MODES, pad } = RSE;
@@ -711,6 +712,7 @@ function renderMonth(){
     ${tile('▨','DISPO (carré barré)', tot.a, '#AA55FF')}${tile('🧾','TOTAL SERVICE', tot.svc, '#00E87A')}</div>`;
   if (tot.x > 0) h += `<div style="font-size:11px;color:#8A9BBE;margin-top:8px">Dont ${fmtH(tot.x)} de travail + dispo non détaillés (jours d'avant la mise à jour).</div>`;
   h += `<div style="font-size:12px;color:#8A9BBE;margin-top:10px">${tot.n} jour${tot.n > 1 ? 's' : ''} travaillé${tot.n > 1 ? 's' : ''}</div>`;
+  h += payHtml(cur);
   if (days.length) {
     h += `<button onclick="monthOpen=!monthOpen;renderMonth()" style="margin-top:10px;width:100%;background:transparent;border:1px solid #1A2840;border-radius:10px;padding:8px;color:#E4EBF8;font-size:12px">${monthOpen ? 'Masquer le détail ▴' : 'Voir le détail jour par jour ▾'}</button>`;
     if (monthOpen) h += '<div style="margin-top:8px">' + days.slice().reverse().map(e => {
@@ -720,6 +722,40 @@ function renderMonth(){
     }).join('') + '</div>';
   } else h += '<div class="no-sessions" style="margin-top:8px">Pas encore de temps enregistré ce mois-ci</div>';
   $('monthBody').innerHTML = h;
+}
+/* v10.29 : paie estimée du mois, calculée toute seule à partir des heures de service (affichage seul) */
+let payOpen = false;
+function payHtml(ym){
+  try {
+    PAY.reset();
+    const E = PAY.estimate(ym), c = E.cfg, fr = (x, n) => x.toFixed(n == null ? 2 : n).replace('.', ','), eur = x => fr(x, 0) + ' €';
+    const box = (inner) => `<div style="margin-top:12px;background:#080C14;border:1px solid #1A2840;border-radius:12px;padding:11px">${inner}</div>`;
+    const inp = (id, lbl, val, ph, unit) => `<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#8A9BBE;margin-top:8px">${lbl}<span><input id="${id}" inputmode="decimal" value="${val == null ? '' : String(val).replace('.', ',')}" placeholder="${ph}" onchange="paySet()" style="width:78px;text-align:right;background:#0C1220;color:#E4EBF8;border:1px solid #1A2840;border-radius:8px;padding:6px 8px;font-size:13px"> ${unit}</span></label>`;
+    const sel = (id, lbl, opts, val) => `<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#8A9BBE;margin-top:8px">${lbl}<select id="${id}" onchange="paySet()" style="background:#0C1220;color:#E4EBF8;border:1px solid #1A2840;border-radius:8px;padding:6px 8px;font-size:13px">${opts.map(o => `<option value="${o[0]}"${String(o[0]) === String(val) ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label>`;
+    let h = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px;color:#8A9BBE;letter-spacing:.5px">💶 PAIE ESTIMÉE</b><button onclick="payOpen=!payOpen;renderMonth()" style="background:transparent;border:none;color:#8A9BBE;font-size:12px;padding:2px 4px">⚙️ ' + (payOpen ? 'Fermer' : 'Réglages') + '</button></div>';
+    if (E.S <= 0) h += '<div style="font-size:12px;color:#8A9BBE;margin-top:8px">Pas encore d\'heures ce mois-ci : la paie se calcule dès que des temps sont enregistrés.</div>';
+    else if (c.taux == null) h += '<div style="font-size:12px;color:#FFAA00;margin-top:8px">Indique ton taux horaire brut dans les réglages pour voir ta paie. En attendant, tes heures majorées :</div>' + payRows(E, fr);
+    else h += `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px"><span style="font-size:12px;color:#8A9BBE">Brut</span><b style="font-family:'Courier New',monospace;font-size:22px;color:#00E87A">≈ ${eur(E.brut)}</b></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px"><span style="font-size:12px;color:#8A9BBE">Net (${fr(c.net, 0)} %)</span><b style="font-family:'Courier New',monospace;font-size:16px;color:#E4EBF8">≈ ${eur(E.net)}</b></div>` + payRows(E, fr);
+    if (payOpen) h += '<div style="margin-top:10px;border-top:1px solid #111928;padding-top:2px">'
+      + inp('payTaux', 'Taux horaire brut', c.taux, '12,51', '€')
+      + inp('payNet', 'Part nette du brut', c.net, '78', '%')
+      + sel('paySeuil', 'Heures sup à partir de', [[35, '35 h par semaine'], [39, '39 h par semaine']], c.seuil)
+      + inp('payContrat', 'Heures au contrat (mois)', c.contrat || '', '169', 'h')
+      + sel('payDecompte', 'Heures sup comptées', [['mois', 'Sur le mois'], ['semaine', 'Semaine par semaine']], c.decompte) + '</div>';
+    h += '<div style="font-size:10.5px;color:#3A4D6A;margin-top:8px;line-height:1.4">Estimation d\'après tes heures de service (conduite + travail + dispo). Sans primes, indemnités, absences ni heures de nuit. Ta fiche de paie fait foi.</div>';
+    return box(h);
+  } catch (e) { return ''; }
+}
+function payRows(E, fr){
+  const row = (l, v, c) => `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px"><span style="color:#8A9BBE">${l}</span><b style="color:${c}">${fr(v, 1)} h</b></div>`;
+  return '<div style="margin-top:8px;border-top:1px solid #111928;padding-top:2px">' + row('Heures normales', E.hn, '#E4EBF8') + row('Heures à +25 %', E.h25, '#FFAA00') + row('Heures à +50 %', E.h50, '#FF6B35') + '</div>';
+}
+function paySet(){
+  const g = id => { const e = $(id); return e ? e.value : ''; };
+  const n = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x >= 0 ? x : null; };
+  PAY.save({ taux: n(g('payTaux')), net: n(g('payNet')) || 78, seuil: +g('paySeuil') || 35, contrat: n(g('payContrat')), decompte: g('payDecompte') || 'mois' });
+  renderMonth();
 }
 /* v10.27 : Infractions — marges en direct + dépassements détectés (affichage seul) */
 let infrAll = false;
