@@ -106,8 +106,8 @@
   .range{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-top:8px}
   .range .r-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .range .r-top b{font-size:14px}
-  .range .r-speeds{display:flex;gap:6px}
-  .range .r-speeds button{border:1px solid var(--borderL);background:var(--s3);color:var(--textD);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+  .range .r-speeds{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+  .range .r-speeds button{border:1px solid var(--borderL);background:var(--s3);color:var(--textD);border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700}
   .range .r-speeds button.on{background:var(--amber);color:#000;border-color:var(--amber)}
   .range .r-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
   .range .r-lbl{font-size:11px;color:var(--textD)}
@@ -668,9 +668,9 @@ function renderTimes(d){
   else if (270 - d.continuous <= dayLeft){ $('nextIco').textContent = '☕'; $('nextTitle').textContent = 'Pause de 45 min dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left) + ' (ou 15 + 30 min)'; }
   else { $('nextIco').textContent = '🛏️'; $('nextTitle').textContent = 'Fin de conduite du jour dans ' + fmt(left); $('nextSub').textContent = 'Vers ' + clock(left); }
 }
-/* v10.26 : portée indicative = temps de conduite restant x vitesse moyenne (55, 65 ou 75 km/h), choix gardé sur le téléphone.
+/* v10.26 : portée indicative = temps de conduite restant x vitesse moyenne (55, 65, 75, 80 ou 90 km/h), choix gardé sur le téléphone.
    Affichage seul : ne touche ni à la connexion Bluetooth ni aux compteurs. */
-const RANGE_SPEEDS = [55, 65, 75];
+const RANGE_SPEEDS = [55, 65, 75, 80, 90];
 function rangeSpeed(){ let v = 75; try{ v = +localStorage.getItem('routia_range_speed') || 75; }catch{} return RANGE_SPEEDS.includes(v) ? v : 75; }
 function renderRange(d){
   const box = $('rangeBox');
